@@ -1,0 +1,3128 @@
+<!DOCTYPE html>
+<html lang="en" data-device="desktop" data-theme="daylight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WareGrid Satellite &amp; Yard — Warehouse Layout Numbering System</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-main: #e2e8f0;
+      --accent: #4f46e5;
+      --cyan: #0891b2;
+    }
+
+    html[data-theme="gold"] {
+      --bg: #080c16;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-main: #334155;
+      --accent: #d4af37;
+      --cyan: #00f5d4;
+    }
+
+    html[data-theme="tactical"] {
+      --bg: #050b14;
+      --surface: #0b1628;
+      --surface-alt: #13223b;
+      --text-main: #e2f1ff;
+      --text-muted: #7da2c7;
+      --border-main: #1e3a5f;
+      --accent: #00f5d4;
+      --cyan: #38bdf8;
+    }
+
+    html[data-theme="cyberpunk"] {
+      --bg: #0d0618;
+      --surface: #1a0b2e;
+      --surface-alt: #281347;
+      --text-main: #fdf4ff;
+      --text-muted: #c084fc;
+      --border-main: #4c1d95;
+      --accent: #f43f5e;
+      --cyan: #22d3ee;
+    }
+
+    html[data-theme="matrix"] {
+      --bg: #030a05;
+      --surface: #07170b;
+      --surface-alt: #0d2814;
+      --text-main: #dcfce7;
+      --text-muted: #4ade80;
+      --border-main: #166534;
+      --accent: #22c55e;
+      --cyan: #86efac;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text-main);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Dark theme adaptive overrides */
+    html[data-theme]:not([data-theme="daylight"]) .bg-white {
+      background-color: var(--surface) !important;
+      color: var(--text-main);
+    }
+    html[data-theme]:not([data-theme="daylight"]) .bg-slate-50,
+    html[data-theme]:not([data-theme="daylight"]) .bg-slate-100 {
+      background-color: var(--surface-alt) !important;
+    }
+    html[data-theme]:not([data-theme="daylight"]) .border-slate-200,
+    html[data-theme]:not([data-theme="daylight"]) .border-slate-300,
+    html[data-theme]:not([data-theme="daylight"]) .border-slate-100 {
+      border-color: var(--border-main) !important;
+    }
+    html[data-theme]:not([data-theme="daylight"]) .text-slate-900,
+    html[data-theme]:not([data-theme="daylight"]) .text-slate-800,
+    html[data-theme]:not([data-theme="daylight"]) .text-slate-700 {
+      color: var(--text-main) !important;
+    }
+    html[data-theme]:not([data-theme="daylight"]) .text-slate-600,
+    html[data-theme]:not([data-theme="daylight"]) .text-slate-500 {
+      color: var(--text-muted) !important;
+    }
+    html[data-theme]:not([data-theme="daylight"]) input,
+    html[data-theme]:not([data-theme="daylight"]) select {
+      background-color: var(--surface-alt) !important;
+      color: var(--text-main) !important;
+      border-color: var(--border-main) !important;
+    }
+    html[data-theme]:not([data-theme="daylight"]) .blueprint-grid {
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, rgba(0, 245, 212, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 245, 212, 0.08) 1px, transparent 1px);
+    }
+
+    /* 4-Posture Layout Reconfigurer */
+    html[data-device="mobile"] main {
+      max-width: 430px !important;
+      border-left: 1px dashed var(--border-main);
+      border-right: 1px dashed var(--border-main);
+    }
+    html[data-device="tablet"] main {
+      max-width: 1024px !important;
+    }
+    html[data-device="fold"] .fold-split {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      gap: 24px !important;
+      position: relative;
+    }
+    html[data-device="fold"] .fold-split::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: repeating-linear-gradient(to bottom, var(--accent) 0 6px, transparent 6px 12px);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .font-mono-code {
+      font-family: var(--font-mono);
+    }
+
+    .blueprint-grid {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .bay-cell {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+
+    .bay-cell:hover {
+      transform: translateY(-1px);
+      z-index: 10;
+    }
+
+    .bay-selected {
+      box-shadow: 0 0 0 2.5px var(--accent), 0 4px 10px rgba(15, 23, 42, 0.25);
+      z-index: 15;
+    }
+
+    .bay-match {
+      box-shadow: 0 0 0 2.5px #f59e0b, 0 0 12px rgba(245, 158, 11, 0.45);
+      animation: pulseMatch 1.5s infinite;
+    }
+
+    @keyframes pulseMatch {
+      0%, 100% { box-shadow: 0 0 0 2.5px #f59e0b, 0 0 6px rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 0 3.5px #f59e0b, 0 0 14px rgba(245, 158, 11, 0.65); }
+    }
+
+    /* Leaflet container explicit height */
+    #satellite-map {
+      height: 520px;
+      width: 100%;
+      z-index: 1;
+      border-radius: 0.75rem;
+    }
+
+    .sat-crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 24px;
+      height: 24px;
+      margin-left: -12px;
+      margin-top: -12px;
+      pointer-events: none;
+      z-index: 400;
+    }
+    .sat-compass-badge {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 450;
+      width: 42px;
+      height: 42px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease;
+    }
+    .sat-compass-badge:hover { transform: scale(1.06); }
+
+    .trailer-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 10px;
+      border-radius: 5px;
+      padding: 2px 5px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      border: 2px solid #ffffff;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    @media print {
+      body * { visibility: hidden; }
+      #print-sheet, #print-sheet * { visibility: visible; }
+      #print-sheet {
+        position: absolute; left: 0; top: 0; width: 100%;
+        background: white !important; padding: 0 !important;
+        margin: 0 !important; border: none !important; box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 flex flex-wrap 2xl:flex-nowrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center shrink-0 shadow-sm border border-amber-500/40">
+          <i data-lucide="satellite" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">WareGrid Satellite &amp; Yard</h1>
+          <p class="text-[10px] text-slate-500 hidden sm:block leading-none">Warehouse Numbering • Satellite Footprint • Dock &amp; Yard Trailers</p>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="flex items-center bg-slate-100 p-1 rounded-lg gap-0.5 overflow-x-auto" aria-label="Main Views">
+        <button type="button" data-tab="satellite" class="nav-tab px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors bg-white text-slate-900 shadow-sm">
+          <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+          <span>Satellite &amp; Yard</span>
+        </button>
+        <button type="button" data-tab="map" class="nav-tab px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors text-slate-600 hover:text-slate-900">
+          <i data-lucide="map" class="w-3.5 h-3.5"></i>
+          <span>Floor Map</span>
+        </button>
+        <button type="button" data-tab="schema" class="nav-tab px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors text-slate-600 hover:text-slate-900">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span>Numbering Rules</span>
+        </button>
+        <button type="button" data-tab="directory" class="nav-tab px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors text-slate-600 hover:text-slate-900">
+          <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+          <span>Directory</span>
+        </button>
+        <button type="button" data-tab="labels" class="nav-tab px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors text-slate-600 hover:text-slate-900">
+          <i data-lucide="barcode" class="w-3.5 h-3.5"></i>
+          <span>Labels</span>
+        </button>
+      </nav>
+
+      <!-- Header Utility Controls: Posture, HawkChroma Theme, Audio, CSV, Reset -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select id="posture-select" title="Device Posture Layout" class="text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 font-semibold text-slate-700">
+          <option value="desktop">Desktop</option>
+          <option value="tablet">Tablet</option>
+          <option value="fold">Fold Split</option>
+          <option value="mobile">Mobile</option>
+        </select>
+        <select id="theme-select" title="HawkChroma Theme" class="text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 font-semibold text-slate-700">
+          <option value="daylight">Daylight</option>
+          <option value="gold">Hawk Gold</option>
+          <option value="tactical">Tactical Cyan</option>
+          <option value="cyberpunk">Cyberpunk</option>
+          <option value="matrix">Matrix CRT</option>
+        </select>
+        <button type="button" id="btn-toggle-synth" class="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50" title="Audio Telemetry &amp; Synth Module">
+          <i data-lucide="audio-waveform" class="w-3.5 h-3.5"></i>
+        </button>
+        <button type="button" id="btn-export-csv-top" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50" title="Export all locations as CSV">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>CSV</span>
+        </button>
+        <button type="button" id="btn-reset-modal" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50" title="Reset to sample warehouse">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Reset</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 transition-all">
+
+    <!-- KPI Summary Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-4 no-print" aria-label="Warehouse Metrics">
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between shadow-xs">
+        <div>
+          <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Zones / Aisles</p>
+          <p class="text-base font-bold text-slate-900 mt-0.5" id="kpi-zones-aisles">0 / 0</p>
+        </div>
+        <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between shadow-xs">
+        <div>
+          <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Rack Bays</p>
+          <p class="text-base font-bold text-slate-900 mt-0.5" id="kpi-bays">0</p>
+        </div>
+        <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between shadow-xs">
+        <div>
+          <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Bin Locations</p>
+          <p class="text-base font-bold text-slate-900 mt-0.5" id="kpi-bins">0</p>
+        </div>
+        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i data-lucide="package" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between shadow-xs">
+        <div>
+          <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Rack Util.</p>
+          <p class="text-base font-bold text-slate-900 mt-0.5" id="kpi-util">0%</p>
+        </div>
+        <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+          <i data-lucide="pie-chart" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between shadow-xs">
+        <div>
+          <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Dock / Yard Trailers</p>
+          <p class="text-base font-bold text-slate-900 mt-0.5" id="kpi-trailers">0 / 0</p>
+        </div>
+        <div class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+          <i data-lucide="truck" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 text-white rounded-xl px-3.5 py-2.5 flex flex-col justify-center shadow-xs border border-slate-700">
+        <p class="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Active Code Format</p>
+        <p class="text-sm font-mono-code font-bold text-emerald-400 mt-0.5 truncate" id="kpi-format-sample">A-01-01-A-1</p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 0: SATELLITE LAYOUT & YARD TRAILER MANAGER ==================== -->
+    <section id="view-satellite" class="tab-view">
+      <!-- Satellite Toolbar -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3 mb-4 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Mode Buttons -->
+          <div class="inline-flex bg-slate-100 p-1 rounded-lg gap-1" role="group" aria-label="Satellite Map Mode">
+            <button type="button" data-sat-mode="pan" class="sat-mode-btn px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-xs flex items-center gap-1">
+              <i data-lucide="hand" class="w-3.5 h-3.5"></i>
+              <span>Pan / Select</span>
+            </button>
+            <button type="button" data-sat-mode="footprint" class="sat-mode-btn px-2.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1">
+              <i data-lucide="pentagon" class="w-3.5 h-3.5"></i>
+              <span>Trace Warehouse</span>
+            </button>
+            <button type="button" data-sat-mode="dock" class="sat-mode-btn px-2.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1">
+              <i data-lucide="door-open" class="w-3.5 h-3.5"></i>
+              <span>Pin Dock Bay</span>
+            </button>
+            <button type="button" data-sat-mode="yard" class="sat-mode-btn px-2.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1">
+              <i data-lucide="truck" class="w-3.5 h-3.5"></i>
+              <span>Drop Yard Trailer</span>
+            </button>
+          </div>
+
+          <!-- Address or Coordinates Search -->
+          <div class="relative flex items-center gap-1.5">
+            <div class="relative">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="sat-coords-input" value="241 Calcutta St, Newark, NJ" placeholder="Enter address or Lat, Lng..." class="w-56 sm:w-64 pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <div id="sat-address-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-50 overflow-hidden text-xs"></div>
+            </div>
+            <button type="button" id="btn-sat-goto" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800 whitespace-nowrap">Go</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-sat-roads-toggle" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg hover:bg-slate-50">
+            <i data-lucide="map-pinned" class="w-3.5 h-3.5"></i>
+            <span>Roads Overlay</span>
+          </button>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer" title="Overlay a custom Google Maps satellite screenshot">
+            <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+            <span>Upload Satellite Screenshot</span>
+            <input type="file" id="input-sat-screenshot" accept="image/*" class="hidden" />
+          </label>
+          <button type="button" id="btn-clear-screenshot" class="hidden px-2 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg">Remove Overlay</button>
+        </div>
+      </div>
+
+      <!-- Satellite Map + Dock & Yard Dispatch Panel -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start fold-split">
+        <!-- Left: Live Satellite Map -->
+        <div class="xl:col-span-8 bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="crosshair" class="w-3.5 h-3.5 text-indigo-600"></i>
+                Satellite Imagery &amp; Yard Map
+              </span>
+              <span id="sat-mode-hint" class="text-[11px] text-slate-500">Click markers to inspect dock bays or yard trailers.</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="btn-sat-autodetect" class="px-2.5 py-1 text-[11px] font-semibold bg-indigo-600 text-white rounded-md hover:bg-indigo-700 inline-flex items-center gap-1 shadow-xs" title="Automatically detect warehouse building polygon at map center">
+                <i data-lucide="scan-search" class="w-3.5 h-3.5"></i>
+                <span id="btn-sat-autodetect-label">Auto-Detect Shape</span>
+              </button>
+              <button type="button" id="btn-sat-align-wall" class="hidden px-2 py-1 text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300 rounded-md hover:bg-amber-200 inline-flex items-center gap-1" title="Rotate map to align detected warehouse walls horizontally">
+                <i data-lucide="compass" class="w-3 h-3"></i>
+                <span>Align Wall</span>
+              </button>
+              <button type="button" id="btn-sat-clear-footprint" class="hidden px-2 py-1 text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-md">Clear Trace</button>
+              <button type="button" id="btn-sat-generate-zone" class="hidden px-2.5 py-1 text-[11px] font-semibold bg-emerald-600 text-white rounded-md hover:bg-emerald-700 inline-flex items-center gap-1">
+                <i data-lucide="sparkles" class="w-3 h-3"></i>
+                <span>Generate Zone from Footprint</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Rotation Control Strip -->
+          <div class="bg-white border-b border-slate-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-semibold text-slate-600 flex items-center gap-1">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-indigo-600"></i>
+                Map Rotation:
+              </span>
+              <button type="button" id="btn-rot-ccw" class="px-2 py-0.5 text-[11px] font-mono-code font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded border border-slate-200">-15°</button>
+              <input type="range" id="sat-rotate-slider" min="0" max="359" value="0" class="w-28 sm:w-40 accent-indigo-600 cursor-pointer" aria-label="Map Rotation Angle" />
+              <button type="button" id="btn-rot-cw" class="px-2 py-0.5 text-[11px] font-mono-code font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded border border-slate-200">+15°</button>
+              <span id="sat-rotate-val" class="font-mono-code text-[11px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded w-11 text-center">0°</span>
+              <button type="button" id="btn-sat-reset-rot" class="px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 rounded border border-slate-200">North 0°</button>
+            </div>
+            <span class="text-[10px] text-slate-400 hidden sm:inline">Tip: Center crosshair over any warehouse roof &amp; click Auto-Detect Shape</span>
+          </div>
+
+          <div class="p-3 relative">
+            <div class="relative rounded-xl overflow-hidden">
+              <div id="satellite-map"></div>
+              <!-- Center Target Crosshair for Auto-Detect -->
+              <div class="sat-crosshair" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="w-6 h-6 drop-shadow">
+                  <circle cx="12" cy="12" r="5" fill="none" stroke="#f59e0b" stroke-width="1.75" />
+                  <line x1="12" y1="1" x2="12" y2="6" stroke="#f59e0b" stroke-width="1.75" />
+                  <line x1="12" y1="18" x2="12" y2="23" stroke="#f59e0b" stroke-width="1.75" />
+                  <line x1="1" y1="12" x2="6" y2="12" stroke="#f59e0b" stroke-width="1.75" />
+                  <line x1="18" y1="12" x2="23" y2="12" stroke="#f59e0b" stroke-width="1.75" />
+                </svg>
+              </div>
+              <!-- Interactive Compass Overlay -->
+              <button type="button" id="sat-compass-btn" class="sat-compass-badge" title="Click to reset rotation to North (0°)">
+                <span id="sat-compass-needle" class="text-[10px] font-bold leading-none text-rose-400" style="display:inline-block;transition:transform 0.12s ease;">▲</span>
+                <span class="text-[9px] font-mono-code font-bold leading-none mt-0.5">N</span>
+              </button>
+            </div>
+            <!-- Footprint Telemetry Bar -->
+            <div id="footprint-telemetry" class="mt-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs">
+              <div class="flex flex-wrap items-center gap-4">
+                <span><strong class="text-slate-500">Trace Points:</strong> <span id="fp-points-count" class="font-mono-code font-bold">0</span></span>
+                <span><strong class="text-slate-500">Est. Area:</strong> <span id="fp-area-sqft" class="font-mono-code font-bold">0 sq ft</span></span>
+                <span><strong class="text-slate-500">Est. Span:</strong> <span id="fp-dimensions" class="font-mono-code font-bold">—</span></span>
+                <span><strong class="text-slate-500">Suggested Rack Fit:</strong> <span id="fp-rack-fit" class="font-mono-code font-bold text-indigo-600">—</span></span>
+              </div>
+              <span class="text-[10px] text-slate-400">Imagery: Esri World Imagery (Keyless ArcGIS)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Dock Bay & Yard Trailer Control Board -->
+        <aside class="xl:col-span-4 bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+          <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">Yard &amp; Dock Operations</p>
+              <h2 class="text-sm font-bold">Dock Bays &amp; Yard Trailers</h2>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" id="btn-add-dock" class="px-2 py-1 text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 rounded-md border border-slate-700">+ Dock</button>
+              <button type="button" id="btn-add-yard-trailer" class="px-2 py-1 text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-500 rounded-md">+ Trailer</button>
+            </div>
+          </div>
+
+          <!-- Sub-tabs inside Yard Board -->
+          <div class="flex border-b border-slate-200 bg-slate-50 text-xs font-semibold">
+            <button type="button" data-yard-tab="docks" class="yard-subtab flex-1 py-2 text-center border-b-2 border-indigo-600 text-indigo-700 bg-white">Dock Bays (<span id="count-docks-tab">0</span>)</button>
+            <button type="button" data-yard-tab="trailers" class="yard-subtab flex-1 py-2 text-center border-b-2 border-transparent text-slate-500 hover:text-slate-800">Yard Trailers (<span id="count-yard-tab">0</span>)</button>
+          </div>
+
+          <!-- Dock Bays List -->
+          <div id="yard-panel-docks" class="p-3 space-y-2 max-h-[470px] overflow-y-auto"></div>
+
+          <!-- Yard Trailers List -->
+          <div id="yard-panel-trailers" class="hidden p-3 space-y-2 max-h-[470px] overflow-y-auto"></div>
+
+          <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+            <button type="button" id="btn-export-yard-csv" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-100">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Export Yard &amp; Dock CSV</span>
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: FLOOR MAP & INSPECTOR ==================== -->
+    <section id="view-map" class="tab-view hidden">
+      <!-- Map Toolbar -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3 mb-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+          <div class="relative flex-1 max-w-xs">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input type="text" id="map-search" placeholder="Find code, zone, or SKU (e.g. A-01-03)..." class="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white font-mono-code" />
+            <button type="button" id="map-search-clear" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700" title="Clear search">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <select id="map-zone-filter" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">All Zones</option>
+          </select>
+
+          <button type="button" id="toggle-pick-path" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors">
+            <i data-lucide="route" class="w-3.5 h-3.5"></i>
+            <span>Pick Path</span>
+          </button>
+
+          <button type="button" id="toggle-heat-view" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors">
+            <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+            <span>Occupancy Heat</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-add-zone" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-xs">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Add Zone</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Map + Elevation Inspector Grid -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start fold-split">
+        <!-- Floor Plan Canvas -->
+        <div class="xl:col-span-8 bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                <i data-lucide="compass" class="w-3.5 h-3.5 text-slate-400"></i>
+                2D Floor Layout
+              </span>
+              <span class="text-[11px] text-slate-400">|</span>
+              <span class="text-[11px] text-slate-500">Click docks to assign trailers or bays to inspect levels</span>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] text-slate-600">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span>Occupied</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span>Reserved</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span>Blocked</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-slate-200 border border-slate-300 inline-block"></span>Empty</span>
+            </div>
+          </div>
+
+          <div class="blueprint-grid p-4 sm:p-5 overflow-x-auto">
+            <!-- Interactive Dock Doors Strip (Synced with Satellite & Yard) -->
+            <div class="mb-4 pb-3 border-b-2 border-dashed border-slate-300">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold uppercase tracking-wider">North Wall — Live Dock Doors (Click to Mark Trailer)</span>
+                <span id="search-match-count" class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md hidden"></span>
+              </div>
+              <div id="floor-dock-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
+
+            <!-- Zones Container -->
+            <div id="floor-map-zones" class="space-y-5"></div>
+          </div>
+        </div>
+
+        <!-- Right Sidebar: Rack Elevation & Bin Inspector -->
+        <aside class="xl:col-span-4 bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden sticky top-16">
+          <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+            <div class="min-w-0">
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Rack Elevation Inspector</p>
+              <h2 class="text-sm font-bold font-mono-code truncate" id="inspector-bay-title">Select a Bay</h2>
+            </div>
+            <span id="inspector-zone-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-700 text-slate-200 shrink-0"></span>
+          </div>
+
+          <div id="inspector-body" class="p-4 space-y-4"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: NUMBERING SCHEMA & RULES ==================== -->
+    <section id="view-schema" class="tab-view hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Location Addressing Schema</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Changes update every bay, bin, barcode, and CSV export immediately.</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-preset="standard" class="schema-preset-btn px-2.5 py-1 text-[11px] font-semibold rounded-md border border-slate-200 hover:bg-slate-50 text-slate-700">WMS Standard</button>
+              <button type="button" data-preset="compact" class="schema-preset-btn px-2.5 py-1 text-[11px] font-semibold rounded-md border border-slate-200 hover:bg-slate-50 text-slate-700">Compact</button>
+              <button type="button" data-preset="oddeven" class="schema-preset-btn px-2.5 py-1 text-[11px] font-semibold rounded-md border border-slate-200 hover:bg-slate-50 text-slate-700">Odd/Even Bay</button>
+            </div>
+          </div>
+
+          <div class="p-5 space-y-5">
+            <div class="bg-slate-900 rounded-xl p-4 text-white">
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Live Code Anatomy</p>
+              <div id="schema-anatomy" class="flex flex-wrap items-center gap-1.5 font-mono-code text-lg font-bold"></div>
+              <p class="text-[11px] text-slate-400 mt-2.5" id="schema-anatomy-desc"></p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="rule-delimiter" class="block text-xs font-semibold text-slate-700 mb-1">Segment Delimiter</label>
+                <select id="rule-delimiter" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium">
+                  <option value="-">Hyphen ( - ) — e.g. A-01-02-B-1</option>
+                  <option value=".">Dot ( . ) — e.g. A.01.02.B.1</option>
+                  <option value="/">Slash ( / ) — e.g. A/01/02/B/1</option>
+                  <option value="">None (Compact) — e.g. A0102B1</option>
+                </select>
+              </div>
+              <div>
+                <label for="rule-aisle-format" class="block text-xs font-semibold text-slate-700 mb-1">Aisle Format</label>
+                <select id="rule-aisle-format" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium">
+                  <option value="num2">2-Digit Numeric (01, 02, 03)</option>
+                  <option value="num3">3-Digit Numeric (001, 002, 003)</option>
+                  <option value="alpha">Alphabetic (A, B, C)</option>
+                  <option value="prefixed">Prefixed (A01, A02, A03)</option>
+                </select>
+              </div>
+              <div>
+                <label for="rule-bay-mode" class="block text-xs font-semibold text-slate-700 mb-1">Rack Side &amp; Bay Numbering</label>
+                <select id="rule-bay-mode" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium">
+                  <option value="odd-even">Odd Left / Even Right (01,03,05 vs 02,04,06)</option>
+                  <option value="side-prefix">Side Prefix (L01, L02 vs R01, R02)</option>
+                  <option value="sequential">Continuous Sequential (01..06, then 07..12)</option>
+                </select>
+              </div>
+              <div>
+                <label for="rule-level-format" class="block text-xs font-semibold text-slate-700 mb-1">Vertical Level Format</label>
+                <select id="rule-level-format" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium">
+                  <option value="alpha-up">Alpha Bottom-Up (A=Floor, B, C, D)</option>
+                  <option value="num2-up">Numeric Bottom-Up (01=Floor, 02, 03)</option>
+                  <option value="num1-up">Single Digit Bottom-Up (1=Floor, 2, 3)</option>
+                  <option value="alpha-down">Alpha Top-Down (A=Top, D=Floor)</option>
+                </select>
+              </div>
+              <div>
+                <label for="rule-bin-format" class="block text-xs font-semibold text-slate-700 mb-1">Bin / Position Format</label>
+                <select id="rule-bin-format" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium">
+                  <option value="num1">Single Digit (1, 2, 3)</option>
+                  <option value="num2">2-Digit (01, 02, 03)</option>
+                  <option value="alpha">Alphabetic (A, B, C)</option>
+                </select>
+              </div>
+              <div>
+                <label for="rule-pick-strategy" class="block text-xs font-semibold text-slate-700 mb-1">Pick Path Traversal</label>
+                <select id="rule-pick-strategy" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium">
+                  <option value="serpentine">Serpentine (S-Shape — Alternating Direction)</option>
+                  <option value="return">Standard Return (North-to-South Every Aisle)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-5">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="rule-include-single-bin" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span class="text-xs font-medium text-slate-700">Always include Bin segment even when Bins/Level = 1</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="rule-show-checkdigit" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span class="text-xs font-medium text-slate-700">Generate 2-digit Voice/Scan Check Digits</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white border border-slate-200 rounded-xl shadow-xs p-5">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="scan-line" class="w-4 h-4 text-indigo-600"></i>
+              Location Code Validator &amp; Decoder
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">Enter or scan any location code to verify it against your active floor plan and decode its exact physical coordinates.</p>
+            <div class="mt-3 flex gap-2">
+              <input type="text" id="decoder-input" placeholder="e.g. A-01-03-B-2" class="flex-1 px-3 py-2 text-xs font-mono-code font-semibold uppercase bg-slate-50 border border-slate-200 rounded-lg" />
+              <button type="button" id="decoder-random-btn" class="px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">Sample</button>
+            </div>
+            <div id="decoder-result" class="mt-4"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: DIRECTORY & IMPORT/EXPORT ==================== -->
+    <section id="view-directory" class="tab-view hidden">
+      <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+            <div class="relative flex-1 max-w-xs">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="dir-search" placeholder="Filter by code, SKU, or note..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg font-mono-code" />
+            </div>
+            <select id="dir-zone-filter" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-700">
+              <option value="ALL">All Zones</option>
+            </select>
+            <select id="dir-status-filter" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-700">
+              <option value="ALL">All Statuses</option>
+              <option value="empty">Empty</option>
+              <option value="occupied">Occupied</option>
+              <option value="reserved">Reserved</option>
+              <option value="blocked">Blocked</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-export-csv" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              <span>Export CSV</span>
+            </button>
+            <button type="button" id="btn-export-json" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50">
+              <i data-lucide="file-json" class="w-3.5 h-3.5"></i>
+              <span>Backup JSON</span>
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Import JSON</span>
+              <input type="file" id="input-import-json" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th class="py-2.5 px-4">Pick Seq</th>
+                <th class="py-2.5 px-4">Location Code</th>
+                <th class="py-2.5 px-4">Check</th>
+                <th class="py-2.5 px-4">Zone</th>
+                <th class="py-2.5 px-4">Aisle / Side / Bay</th>
+                <th class="py-2.5 px-4">Level / Bin</th>
+                <th class="py-2.5 px-4">Status</th>
+                <th class="py-2.5 px-4">SKU / Notes</th>
+                <th class="py-2.5 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="dir-table-body" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+
+        <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <span id="dir-count-info">Showing 0 locations</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="dir-prev-page" class="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 font-medium">Prev</button>
+            <span id="dir-page-info" class="px-2 font-mono-code font-semibold">1 / 1</span>
+            <button type="button" id="dir-next-page" class="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 font-medium">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: BARCODE LABEL GENERATOR ==================== -->
+    <section id="view-labels" class="tab-view hidden">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 mb-4 flex flex-wrap items-end justify-between gap-3 shadow-xs no-print">
+        <div class="flex flex-wrap items-end gap-3">
+          <div>
+            <label for="label-zone" class="block text-[11px] font-semibold text-slate-600 mb-1">Zone</label>
+            <select id="label-zone" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium"></select>
+          </div>
+          <div>
+            <label for="label-aisle" class="block text-[11px] font-semibold text-slate-600 mb-1">Aisle</label>
+            <select id="label-aisle" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium"></select>
+          </div>
+          <div>
+            <label for="label-bay" class="block text-[11px] font-semibold text-slate-600 mb-1">Bay</label>
+            <select id="label-bay" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium"></select>
+          </div>
+          <div>
+            <label for="label-style" class="block text-[11px] font-semibold text-slate-600 mb-1">Label Layout</label>
+            <select id="label-style" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium">
+              <option value="standard">Standard Shelf (Code-39 + Arrow)</option>
+              <option value="totem">Compact Bin Sticker</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" id="btn-print-labels" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+          <span>Print Label Sheet</span>
+        </button>
+      </div>
+
+      <div id="print-sheet" class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
+        <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100 no-print">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500" id="label-sheet-summary">Previewing Labels</h3>
+          <span class="text-[11px] text-slate-400">Scannable Code-39 Vector Barcodes</span>
+        </div>
+        <div id="label-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== PRESERVED AUDIO TELEMETRY / HAWKSTUDIO SYNTH DRAWER ==================== -->
+    <section id="hawkStudioRoot" class="hidden mt-5 bg-slate-900 text-white border-2 border-amber-500/60 rounded-2xl p-4 shadow-lg no-print">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div>
+          <h2 id="synthTitle" class="text-sm font-bold text-amber-400">HawkStudio Audio Telemetry &amp; Dispatch Chime</h2>
+          <p class="text-[11px] text-slate-400">WebAudio modal synthesizer for dock/yard alerts and interactive sonification.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="scaleModeSelect" class="text-xs bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5">
+            <option value="chromatic">Chromatic</option>
+            <option value="dorian">Dorian</option>
+            <option value="pentatonic">Pentatonic</option>
+          </select>
+          <div class="flex items-center gap-1.5 text-xs text-slate-300">
+            <label for="cutoffKnob">Cutoff</label>
+            <input type="range" id="cutoffKnob" min="300" max="6000" value="2400" class="w-24 accent-amber-400" />
+          </div>
+          <button type="button" id="btnTriggerArp" class="px-3 py-1.5 text-xs font-bold bg-amber-400 text-slate-950 rounded-lg hover:bg-amber-300">Play Arpeggio</button>
+        </div>
+      </div>
+      <canvas id="waveCanvas" width="680" height="72" class="w-full h-16 rounded-lg bg-slate-950 border border-slate-800"></canvas>
+    </section>
+
+  </main>
+
+  <!-- Attribution Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-6 py-3 px-4 sm:px-6 text-[11px] text-slate-500 no-print">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <span>Engineered with <strong class="text-slate-800">Forefront Hawk</strong> (<a href="https://forefronthawk.com" target="_blank" rel="noopener noreferrer" class="underline hover:text-indigo-600">forefronthawk.com</a>) &amp; <strong class="text-slate-800">Gemini Aargon</strong></span>
+      <span class="font-mono-code text-[10px] text-slate-400">SERIAL: FH-GA-20261225-MFF-HTM-51B05B64</span>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL: ADD / EDIT ZONE ==================== -->
+  <div id="zone-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900" id="zone-modal-title">Add Warehouse Zone</h3>
+        <button type="button" id="zone-modal-close" class="text-slate-400 hover:text-slate-700">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="zone-form" class="p-5 space-y-3.5">
+        <input type="hidden" id="zf-id" />
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-1">
+            <label for="zf-code" class="block text-xs font-semibold text-slate-700 mb-1">Zone Code</label>
+            <input type="text" id="zf-code" required maxlength="4" placeholder="D" class="w-full px-3 py-1.5 text-xs font-mono-code font-bold uppercase bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div class="col-span-2">
+            <label for="zf-name" class="block text-xs font-semibold text-slate-700 mb-1">Zone Name</label>
+            <input type="text" id="zf-name" required maxlength="40" placeholder="Returns &amp; Quarantine" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="zf-color" class="block text-xs font-semibold text-slate-700 mb-1">Color Tag</label>
+            <select id="zf-color" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+              <option value="indigo">Indigo (Pick / Standard)</option>
+              <option value="emerald">Emerald (Bulk / Pallet)</option>
+              <option value="cyan">Cyan (Cold / Climate)</option>
+              <option value="amber">Amber (Staging / Dock)</option>
+              <option value="rose">Rose (Hazmat / Quarantine)</option>
+              <option value="violet">Violet (High Value)</option>
+            </select>
+          </div>
+          <div>
+            <label for="zf-sides" class="block text-xs font-semibold text-slate-700 mb-1">Aisle Type</label>
+            <select id="zf-sides" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+              <option value="2">Double-Sided (Left &amp; Right Racks)</option>
+              <option value="1">Single-Sided (Wall / Floor Lanes)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-2.5">
+          <div>
+            <label for="zf-aisles" class="block text-[11px] font-semibold text-slate-700 mb-1">Aisles</label>
+            <input type="number" id="zf-aisles" min="1" max="12" value="2" required class="w-full px-2.5 py-1.5 text-xs font-mono-code bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label for="zf-bays" class="block text-[11px] font-semibold text-slate-700 mb-1">Bays/Side</label>
+            <input type="number" id="zf-bays" min="1" max="16" value="5" required class="w-full px-2.5 py-1.5 text-xs font-mono-code bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label for="zf-levels" class="block text-[11px] font-semibold text-slate-700 mb-1">Levels</label>
+            <input type="number" id="zf-levels" min="1" max="8" value="4" required class="w-full px-2.5 py-1.5 text-xs font-mono-code bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label for="zf-bins" class="block text-[11px] font-semibold text-slate-700 mb-1">Bins/Lvl</label>
+            <input type="number" id="zf-bins" min="1" max="4" value="2" required class="w-full px-2.5 py-1.5 text-xs font-mono-code bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+        </div>
+        <p id="zf-preview-count" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium"></p>
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button type="button" id="zf-delete-btn" class="hidden px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg">Delete Zone</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="zf-cancel-btn" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save Zone</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DOCK BAY TRAILER EDITOR ==================== -->
+  <div id="dock-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900" id="dock-modal-title">Edit Dock Bay</h3>
+        <button type="button" id="dock-modal-close" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="dock-form" class="p-5 space-y-3">
+        <input type="hidden" id="df-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="df-code" class="block text-xs font-semibold text-slate-700 mb-1">Dock Door Code</label>
+            <input type="text" id="df-code" required placeholder="DOCK-05" class="w-full px-3 py-1.5 text-xs font-mono-code font-bold uppercase bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label for="df-type" class="block text-xs font-semibold text-slate-700 mb-1">Door Flow</label>
+            <select id="df-type" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+              <option value="INBOUND">Inbound</option>
+              <option value="OUTBOUND">Outbound</option>
+              <option value="FLEX">Flex / Cross-Dock</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="df-status" class="block text-xs font-semibold text-slate-700 mb-1">Door / Trailer Status</label>
+          <select id="df-status" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+            <option value="open">Open / Empty Door</option>
+            <option value="loading">Live Loading</option>
+            <option value="unloading">Live Unloading</option>
+            <option value="spotted">Trailer Spotted (Dropped)</option>
+            <option value="maintenance">Out of Service</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="df-trailer" class="block text-xs font-semibold text-slate-700 mb-1">Trailer #</label>
+            <input type="text" id="df-trailer" placeholder="TRL-5309" class="w-full px-3 py-1.5 text-xs font-mono-code uppercase bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label for="df-carrier" class="block text-xs font-semibold text-slate-700 mb-1">Carrier</label>
+            <input type="text" id="df-carrier" placeholder="JB Hunt / XPO" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="df-seal" class="block text-xs font-semibold text-slate-700 mb-1">Seal #</label>
+            <input type="text" id="df-seal" placeholder="SL-88412" class="w-full px-3 py-1.5 text-xs font-mono-code bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label for="df-note" class="block text-xs font-semibold text-slate-700 mb-1">Load Note</label>
+            <input type="text" id="df-note" placeholder="53ft Dry Van" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+        </div>
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button type="button" id="df-delete-btn" class="hidden px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg">Remove Door</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="df-cancel-btn" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save Dock</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: YARD TRAILER EDITOR ==================== -->
+  <div id="trailer-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900" id="trailer-modal-title">Add Yard Trailer</h3>
+        <button type="button" id="trailer-modal-close" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="trailer-form" class="p-5 space-y-3">
+        <input type="hidden" id="tf-id" />
+        <input type="hidden" id="tf-lat" />
+        <input type="hidden" id="tf-lng" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="tf-spot" class="block text-xs font-semibold text-slate-700 mb-1">Yard Spot ID</label>
+            <input type="text" id="tf-spot" required placeholder="YARD-05" class="w-full px-3 py-1.5 text-xs font-mono-code font-bold uppercase bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label for="tf-number" class="block text-xs font-semibold text-slate-700 mb-1">Trailer #</label>
+            <input type="text" id="tf-number" required placeholder="TRL-8421" class="w-full px-3 py-1.5 text-xs font-mono-code font-bold uppercase bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="tf-carrier" class="block text-xs font-semibold text-slate-700 mb-1">Carrier</label>
+            <input type="text" id="tf-carrier" placeholder="Schneider" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label for="tf-status" class="block text-xs font-semibold text-slate-700 mb-1">Trailer Status</label>
+            <select id="tf-status" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg">
+              <option value="loaded">Loaded (Ready)</option>
+              <option value="empty">Empty</option>
+              <option value="reefer">Reefer (Active Temp)</option>
+              <option value="detained">Detained / Hold</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="tf-seal" class="block text-xs font-semibold text-slate-700 mb-1">Seal #</label>
+            <input type="text" id="tf-seal" placeholder="SL-40219" class="w-full px-3 py-1.5 text-xs font-mono-code bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label for="tf-note" class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+            <input type="text" id="tf-note" placeholder="53ft Reefer - 34°F" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+          </div>
+        </div>
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button type="button" id="tf-delete-btn" class="hidden px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg">Remove Trailer</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="tf-cancel-btn" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save Trailer</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM RESET ==================== -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-5">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Reset Warehouse Layout?</h3>
+          <p class="text-xs text-slate-600 mt-1">This will restore the default 4-zone distribution center layout, satellite yard trailers, dock doors, and WMS Standard numbering rules.</p>
+        </div>
+      </div>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" id="reset-cancel-btn" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+        <button type="button" id="reset-confirm-btn" class="px-3.5 py-1.5 text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 rounded-lg">Reset Layout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-slate-900 text-white text-xs font-medium px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 no-print">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">Saved</span>
+  </div>
+
+  <script>
+    // Preserved global audio telemetry function
+    let hawkAudioCtx = null;
+    function playArpeggioNote(freq) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!hawkAudioCtx) hawkAudioCtx = new AudioCtx();
+        if (hawkAudioCtx.state === 'suspended') hawkAudioCtx.resume();
+        const osc = hawkAudioCtx.createOscillator();
+        const filter = hawkAudioCtx.createBiquadFilter();
+        const gain = hawkAudioCtx.createGain();
+        const cutoffEl = document.getElementById('cutoffKnob');
+        filter.type = 'lowpass';
+        filter.frequency.value = cutoffEl ? Number(cutoffEl.value) : 2400;
+        osc.type = 'triangle';
+        osc.frequency.value = freq || 440;
+        gain.gain.setValueAtTime(0.14, hawkAudioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, hawkAudioCtx.currentTime + 0.25);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(hawkAudioCtx.destination);
+        osc.start();
+        osc.stop(hawkAudioCtx.currentTime + 0.26);
+        drawSynthWave(freq || 440);
+      } catch (e) {
+        // Ignore audio context restrictions
+      }
+    }
+
+    function drawSynthWave(freq) {
+      const canvas = document.getElementById('waveCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#00f5d4';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const cycles = Math.max(2, Math.min(18, freq / 60));
+      for (let x = 0; x < w; x++) {
+        const t = (x / w) * Math.PI * 2 * cycles;
+        const env = Math.sin((x / w) * Math.PI);
+        const y = h / 2 + Math.sin(t) * (h * 0.34) * env;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'waregrid_satellite_v2';
+      let ecosystemBus = null;
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          ecosystemBus = new BroadcastChannel('hawk_creator_ecosystem_v1');
+        }
+      } catch (e) { /* ignore */ }
+
+      const ZONE_COLORS = {
+        indigo: { bg: 'bg-indigo-50', border: 'border-indigo-200', badge: 'bg-indigo-600 text-white', lightBadge: 'bg-indigo-100 text-indigo-800', accent: '#4f46e5', header: 'text-indigo-950' },
+        emerald: { bg: 'bg-emerald-50', border: 'border-emerald-200', badge: 'bg-emerald-600 text-white', lightBadge: 'bg-emerald-100 text-emerald-800', accent: '#059669', header: 'text-emerald-950' },
+        cyan: { bg: 'bg-cyan-50', border: 'border-cyan-200', badge: 'bg-cyan-600 text-white', lightBadge: 'bg-cyan-100 text-cyan-800', accent: '#0891b2', header: 'text-cyan-950' },
+        amber: { bg: 'bg-amber-50', border: 'border-amber-200', badge: 'bg-amber-600 text-white', lightBadge: 'bg-amber-100 text-amber-800', accent: '#d97706', header: 'text-amber-950' },
+        rose: { bg: 'bg-rose-50', border: 'border-rose-200', badge: 'bg-rose-600 text-white', lightBadge: 'bg-rose-100 text-rose-800', accent: '#e11d48', header: 'text-rose-950' },
+        violet: { bg: 'bg-violet-50', border: 'border-violet-200', badge: 'bg-violet-600 text-white', lightBadge: 'bg-violet-100 text-violet-800', accent: '#7c3aed', header: 'text-violet-950' }
+      };
+
+      const CODE39 = {
+        '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn',
+        '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw',
+        '8': 'wnnwnnwnn', '9': 'nnwwnnwnn', 'A': 'wnnnnwnnw', 'B': 'nnwnnwnnw',
+        'C': 'wnwnnwnnn', 'D': 'nnnnwwnnw', 'E': 'wnnnwwnnn', 'F': 'nnwnwwnnn',
+        'G': 'nnnnnwwnw', 'H': 'wnnnnwwnn', 'I': 'nnwnnwwnn', 'J': 'nnnnwwwnn',
+        'K': 'wnnnnnnww', 'L': 'nnwnnnnww', 'M': 'wnwnnnnwn', 'N': 'nnnnwnnww',
+        'O': 'wnnnwnnwn', 'P': 'nnwnwnnwn', 'Q': 'nnnnnnwww', 'R': 'wnnnnnwwn',
+        'S': 'nnwnnnwwn', 'T': 'nnnnwnwwn', 'U': 'wwnnnnnnw', 'V': 'nwwnnnnnw',
+        'W': 'wwwnnnnnn', 'X': 'nwnnwnnnw', 'Y': 'wwnnwnnnn', 'Z': 'nwwnwnnnn',
+        '-': 'nwnnnnwnw', '.': 'wwnnnnwnn', ' ': 'nwwnnnwnn', '/': 'nwnwnnnwn',
+        '*': 'nwnnwnwnn'
+      };
+
+      function createDefaultState() {
+        return {
+          schema: {
+            delimiter: '-',
+            aisleFormat: 'num2',
+            bayMode: 'odd-even',
+            levelFormat: 'alpha-up',
+            binFormat: 'num1',
+            pickStrategy: 'serpentine',
+            includeSingleBin: false,
+            showCheckDigit: true
+          },
+          zones: [
+            { id: 'z1', code: 'A', name: 'Fast-Moving Pick', color: 'indigo', aisles: 3, sides: 2, baysPerSide: 6, levels: 4, binsPerLevel: 2 },
+            { id: 'z2', code: 'B', name: 'Bulk Pallet Reserve', color: 'emerald', aisles: 2, sides: 2, baysPerSide: 5, levels: 3, binsPerLevel: 1 },
+            { id: 'z3', code: 'C', name: 'Cold Storage', color: 'cyan', aisles: 2, sides: 2, baysPerSide: 4, levels: 3, binsPerLevel: 2 },
+            { id: 'z4', code: 'R', name: 'Receiving & Staging', color: 'amber', aisles: 1, sides: 1, baysPerSide: 6, levels: 1, binsPerLevel: 1 }
+          ],
+          binData: {
+            'z1|0|0|0|0|0': { status: 'occupied', sku: 'SKU-1042', note: 'Wireless Scanners (24u)' },
+            'z1|0|0|0|0|1': { status: 'occupied', sku: 'SKU-1043', note: 'Thermal Label Rolls' },
+            'z1|0|0|0|1|0': { status: 'occupied', sku: 'SKU-1088', note: 'Packing Tape 48mm' },
+            'z1|0|0|1|0|0': { status: 'reserved', sku: 'PO-9921', note: 'Inbound Priority Restock' },
+            'z1|0|0|2|0|0': { status: 'occupied', sku: 'SKU-2210', note: 'Corrugated Box 12x12' },
+            'z1|0|0|2|0|1': { status: 'blocked', sku: '', note: 'Damaged upright — repair' },
+            'z1|0|1|0|0|0': { status: 'occupied', sku: 'SKU-3011', note: 'Bubble Wrap 100ft' },
+            'z1|0|1|1|0|0': { status: 'occupied', sku: 'SKU-3050', note: 'Poly Mailers 10x13' },
+            'z1|1|0|0|0|0': { status: 'occupied', sku: 'SKU-4102', note: 'Bluetooth Headsets' },
+            'z2|0|0|0|0|0': { status: 'occupied', sku: 'PLT-801', note: 'Full Pallet — Paper Towels' },
+            'z2|0|0|1|0|0': { status: 'occupied', sku: 'PLT-804', note: 'Full Pallet — Bottled Water' },
+            'z3|0|0|0|0|0': { status: 'occupied', sku: 'CLD-112', note: 'Temp 2°C — Dairy Crates' },
+            'z4|0|0|0|0|0': { status: 'occupied', sku: 'STG-01', note: 'Dock 01 Inbound Lot' }
+          },
+          satelliteCenter: [40.689775, -74.151977],
+          satelliteZoom: 18,
+          satelliteBearing: 0,
+          footprint: [
+            [40.69042, -74.15315],
+            [40.69042, -74.15080],
+            [40.68962, -74.15080],
+            [40.68962, -74.15315]
+          ],
+          docks: [
+            { id: 'd1', code: 'DOCK-01', type: 'INBOUND', status: 'unloading', trailer: 'TRL-5309', carrier: 'JB Hunt', seal: 'SL-88412', note: '53ft Dry Van — Live Unload', lat: 40.68960, lng: -74.15295 },
+            { id: 'd2', code: 'DOCK-02', type: 'INBOUND', status: 'spotted', trailer: 'TRL-7120', carrier: 'Schneider', seal: 'SL-90341', note: 'Dropped Inbound Palletized', lat: 40.68960, lng: -74.15230 },
+            { id: 'd3', code: 'DOCK-03', type: 'OUTBOUND', status: 'loading', trailer: 'TRL-4418', carrier: 'FedEx Freight', seal: 'SL-77102', note: 'Northeast Regional Wave', lat: 40.68960, lng: -74.15165 },
+            { id: 'd4', code: 'DOCK-04', type: 'OUTBOUND', status: 'open', trailer: '', carrier: '', seal: '', note: 'Ready for assignment', lat: 40.68960, lng: -74.15100 }
+          ],
+          yardTrailers: [
+            { id: 'y1', spot: 'YARD-01', number: 'TRL-8421', carrier: 'XPO Logistics', status: 'loaded', seal: 'SL-40219', note: 'Staging for DOCK-04', lat: 40.68905, lng: -74.15295 },
+            { id: 'y2', spot: 'YARD-02', number: 'TRL-9914', carrier: 'Swift', status: 'empty', seal: '', note: 'Empty Backhaul Ready', lat: 40.68905, lng: -74.15230 },
+            { id: 'y3', spot: 'YARD-03', number: 'TRL-3085', carrier: 'Prime Inc.', status: 'reefer', seal: 'SL-61022', note: 'Reefer 34°F — Cold Dock', lat: 40.68905, lng: -74.15165 },
+            { id: 'y4', spot: 'YARD-04', number: 'TRL-6200', carrier: 'Werner', status: 'detained', seal: 'SL-11809', note: 'Customs Paperwork Hold', lat: 40.68905, lng: -74.15100 }
+          ]
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.schema && Array.isArray(parsed.zones)) {
+              if (!Array.isArray(parsed.docks)) parsed.docks = createDefaultState().docks;
+              if (!Array.isArray(parsed.yardTrailers)) parsed.yardTrailers = createDefaultState().yardTrailers;
+              if (!Array.isArray(parsed.footprint)) parsed.footprint = [];
+              return parsed;
+            }
+          }
+        } catch (e) { /* fallback */ }
+        return createDefaultState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) { /* ignore */ }
+        if (ecosystemBus) {
+          try {
+            ecosystemBus.postMessage({ type: 'WAREGRID_STATE_SYNC', zones: state.zones.length, docks: state.docks.length, yard: state.yardTrailers.length });
+          } catch (e) { /* ignore */ }
+        }
+      }
+
+      let state = loadState();
+      let activeTab = 'satellite';
+      let satMode = 'pan'; // pan, footprint, dock, yard
+      let yardSubTab = 'docks';
+      let showPickPath = true;
+      let showHeatView = false;
+      let mapSearchQuery = '';
+      let mapZoneFilter = 'ALL';
+      let selectedBay = { zoneId: state.zones[0]?.id || '', aisleIdx: 0, sideIdx: 0, bayIdx: 0 };
+      let selectedBinKey = '';
+      let dirPage = 1;
+      const DIR_PAGE_SIZE = 25;
+
+      // Leaflet objects
+      let leafMap = null;
+      let roadsLayer = null;
+      let roadsEnabled = false;
+      let screenshotOverlay = null;
+      let screenshotDataUrl = null;
+      let screenshotBounds = null;
+      let detectedWallAngle = null;
+      let footprintLayerGroup = null;
+      let dockLayerGroup = null;
+      let yardLayerGroup = null;
+
+      // ---------- Addressing Engine ----------
+      function pad(num, width) { return String(num).padStart(width, '0'); }
+      function indexToAlpha(idx) {
+        let s = '', n = idx;
+        do { s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } while (n >= 0);
+        return s;
+      }
+      function formatAisle(aisleIdx, schema) {
+        const n = aisleIdx + 1;
+        if (schema.aisleFormat === 'num3') return pad(n, 3);
+        if (schema.aisleFormat === 'alpha') return indexToAlpha(aisleIdx);
+        if (schema.aisleFormat === 'prefixed') return 'A' + pad(n, 2);
+        return pad(n, 2);
+      }
+      function formatBay(sideIdx, bayIdx, baysPerSide, sides, schema) {
+        if (sides === 1) return pad(bayIdx + 1, 2);
+        if (schema.bayMode === 'odd-even') return pad(sideIdx === 0 ? (bayIdx * 2 + 1) : (bayIdx * 2 + 2), 2);
+        if (schema.bayMode === 'side-prefix') return (sideIdx === 0 ? 'L' : 'R') + pad(bayIdx + 1, 2);
+        return pad(sideIdx === 0 ? (bayIdx + 1) : (baysPerSide + bayIdx + 1), 2);
+      }
+      function formatLevel(levelIdx, totalLevels, schema) {
+        if (schema.levelFormat === 'num2-up') return pad(levelIdx + 1, 2);
+        if (schema.levelFormat === 'num1-up') return String(levelIdx + 1);
+        if (schema.levelFormat === 'alpha-down') return indexToAlpha((totalLevels - 1) - levelIdx);
+        return indexToAlpha(levelIdx);
+      }
+      function formatBin(binIdx, schema) {
+        if (schema.binFormat === 'num2') return pad(binIdx + 1, 2);
+        if (schema.binFormat === 'alpha') return indexToAlpha(binIdx);
+        return String(binIdx + 1);
+      }
+      function computeCheckDigit(code) {
+        let sum = 0;
+        for (let i = 0; i < code.length; i++) sum += code.charCodeAt(i) * (i + 7);
+        return pad(sum % 97, 2);
+      }
+      function buildLocationParts(zone, aisleIdx, sideIdx, bayIdx, levelIdx, binIdx, schema) {
+        const zPart = zone.code.toUpperCase();
+        const aPart = formatAisle(aisleIdx, schema);
+        const bPart = formatBay(sideIdx, bayIdx, zone.baysPerSide, zone.sides, schema);
+        const lPart = formatLevel(levelIdx, zone.levels, schema);
+        const includeBin = zone.binsPerLevel > 1 || schema.includeSingleBin;
+        const pPart = includeBin ? formatBin(binIdx, schema) : null;
+        const segments = [zPart, aPart, bPart, lPart];
+        if (pPart !== null) segments.push(pPart);
+        const code = segments.join(schema.delimiter);
+        const bayCode = [zPart, aPart, bPart].join(schema.delimiter);
+        const checkDigit = computeCheckDigit(code);
+        return { zPart, aPart, bPart, lPart, pPart, code, bayCode, checkDigit };
+      }
+      function makeBinKey(zoneId, aisleIdx, sideIdx, bayIdx, levelIdx, binIdx) {
+        return `${zoneId}|${aisleIdx}|${sideIdx}|${bayIdx}|${levelIdx}|${binIdx}`;
+      }
+      function getBinRecord(key) {
+        return state.binData[key] || { status: 'empty', sku: '', note: '' };
+      }
+      function generateAllLocations() {
+        const list = [];
+        let pickSeq = 1;
+        for (const zone of state.zones) {
+          for (let a = 0; a < zone.aisles; a++) {
+            const reverse = state.schema.pickStrategy === 'serpentine' && (a % 2 === 1);
+            const bayOrder = Array.from({ length: zone.baysPerSide }, (_, b) => b);
+            if (reverse) bayOrder.reverse();
+            for (const b of bayOrder) {
+              for (let s = 0; s < zone.sides; s++) {
+                for (let l = 0; l < zone.levels; l++) {
+                  for (let p = 0; p < zone.binsPerLevel; p++) {
+                    const key = makeBinKey(zone.id, a, s, b, l, p);
+                    const parts = buildLocationParts(zone, a, s, b, l, p, state.schema);
+                    const rec = getBinRecord(key);
+                    list.push({
+                      pickSeq: pickSeq++, key, zone, aisleIdx: a, sideIdx: s, bayIdx: b, levelIdx: l, binIdx: p,
+                      sideLabel: zone.sides === 1 ? 'Lane' : (s === 0 ? 'Left' : 'Right'),
+                      ...parts, status: rec.status, sku: rec.sku || '', note: rec.note || ''
+                    });
+                  }
+                }
+              }
+            }
+          }
+        }
+        return list;
+      }
+
+      function generateBarcodeSVG(text, height = 34) {
+        const clean = ('*' + text.toUpperCase().replace(/[^0-9A-Z\-\.\/ ]/g, '') + '*');
+        let x = 0;
+        const bars = [];
+        for (let i = 0; i < clean.length; i++) {
+          const pattern = CODE39[clean[i]] || CODE39['-'];
+          for (let j = 0; j < pattern.length; j++) {
+            const w = pattern[j] === 'w' ? 3 : 1;
+            if (j % 2 === 0) bars.push(`<rect x="${x}" y="0" width="${w}" height="${height}" fill="#0f172a" />`);
+            x += w;
+          }
+          x += 1;
+        }
+        return `<svg viewBox="0 0 ${x} ${height}" class="w-full h-9" preserveAspectRatio="none" aria-label="Barcode ${escapeHtml(text)}">${bars.join('')}</svg>`;
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toast-msg').textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          el.classList.remove('opacity-100', 'translate-y-0');
+        }, 2300);
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(`Copied "${text}"`)).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast(`Copied "${text}"`); } catch (e) { showToast('Unable to copy'); }
+        document.body.removeChild(ta);
+      }
+
+      // ---------- Satellite Map & Yard Operations ----------
+      function initSatelliteMap() {
+        if (leafMap || typeof L === 'undefined') return;
+        const center = Array.isArray(state.satelliteCenter) ? state.satelliteCenter : [40.689775, -74.151977];
+        leafMap = L.map('satellite-map', {
+          zoomControl: true,
+          rotate: true,
+          touchRotate: true,
+          shiftKeyRotate: true,
+          bearing: state.satelliteBearing || 0
+        }).setView(center, state.satelliteZoom || 18);
+
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19,
+          attribution: 'Esri World Imagery'
+        }).addTo(leafMap);
+
+        roadsLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19,
+          opacity: 0.85
+        });
+
+        footprintLayerGroup = L.layerGroup().addTo(leafMap);
+        dockLayerGroup = L.layerGroup().addTo(leafMap);
+        yardLayerGroup = L.layerGroup().addTo(leafMap);
+
+        leafMap.on('click', (e) => {
+          const { lat, lng } = e.latlng;
+          if (satMode === 'footprint') {
+            state.footprint.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
+            saveState();
+            renderSatelliteOverlays();
+            playArpeggioNote(523.25);
+          } else if (satMode === 'dock') {
+            const nextNum = pad(state.docks.length + 1, 2);
+            const newDock = {
+              id: 'd' + Date.now(),
+              code: `DOCK-${nextNum}`,
+              type: 'FLEX',
+              status: 'open',
+              trailer: '',
+              carrier: '',
+              seal: '',
+              note: 'Pinned from satellite',
+              lat: Number(lat.toFixed(6)),
+              lng: Number(lng.toFixed(6))
+            };
+            state.docks.push(newDock);
+            saveState();
+            renderAll();
+            openDockModal(newDock.id);
+            playArpeggioNote(587.33);
+          } else if (satMode === 'yard') {
+            const nextNum = pad(state.yardTrailers.length + 1, 2);
+            openTrailerModal(null, Number(lat.toFixed(6)), Number(lng.toFixed(6)), `YARD-${nextNum}`);
+            playArpeggioNote(659.25);
+          }
+        });
+
+        leafMap.on('moveend', () => {
+          const c = leafMap.getCenter();
+          state.satelliteCenter = [Number(c.lat.toFixed(6)), Number(c.lng.toFixed(6))];
+          state.satelliteZoom = leafMap.getZoom();
+        });
+        leafMap.on('rotate', () => {
+          if (typeof leafMap.getBearing === 'function') {
+            const b = ((Math.round(leafMap.getBearing()) % 360) + 360) % 360;
+            state.satelliteBearing = b;
+            syncRotationUI(b);
+          }
+        });
+        syncRotationUI(state.satelliteBearing || 0);
+
+        renderSatelliteOverlays();
+      }
+
+      function computeFootprintMetrics(pts) {
+        if (!pts || pts.length < 3) return { sqFt: 0, widthFt: 0, heightFt: 0, aisles: 0, bays: 0 };
+        const lat0 = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+        const ftPerDegLat = 364000;
+        const ftPerDegLng = 364000 * Math.cos(lat0 * Math.PI / 180);
+        const xy = pts.map(p => [p[1] * ftPerDegLng, p[0] * ftPerDegLat]);
+
+        let area2 = 0;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (let i = 0; i < xy.length; i++) {
+          const [x1, y1] = xy[i];
+          const [x2, y2] = xy[(i + 1) % xy.length];
+          area2 += (x1 * y2 - x2 * y1);
+          if (x1 < minX) minX = x1;
+          if (x1 > maxX) maxX = x1;
+          if (y1 < minY) minY = y1;
+          if (y1 > maxY) maxY = y1;
+        }
+        const sqFt = Math.round(Math.abs(area2) / 2);
+        // Find dominant (longest) wall edge for oriented bounding box & wall alignment angle
+        let longestLen = 0, wallAngleRad = 0;
+        for (let i = 0; i < xy.length; i++) {
+          const [x1, y1] = xy[i];
+          const [x2, y2] = xy[(i + 1) % xy.length];
+          const dx = x2 - x1, dy = y2 - y1;
+          const len = Math.hypot(dx, dy);
+          if (len > longestLen) { longestLen = len; wallAngleRad = Math.atan2(dy, dx); }
+        }
+        // Rotate polygon into wall-aligned coordinates to measure true length & width
+        const cosA = Math.cos(-wallAngleRad), sinA = Math.sin(-wallAngleRad);
+        let rMinX = Infinity, rMaxX = -Infinity, rMinY = Infinity, rMaxY = -Infinity;
+        for (const [x, y] of xy) {
+          const rx = x * cosA - y * sinA;
+          const ry = x * sinA + y * cosA;
+          if (rx < rMinX) rMinX = rx;
+          if (rx > rMaxX) rMaxX = rx;
+          if (ry < rMinY) rMinY = ry;
+          if (ry > rMaxY) rMaxY = ry;
+        }
+        const widthFt = Math.round(rMaxX - rMinX);
+        const heightFt = Math.round(rMaxY - rMinY);
+        // Bearing needed to make the longest wall horizontal on screen
+        const wallDeg = ((Math.round((wallAngleRad * 180) / Math.PI) % 180) + 180) % 180;
+        const alignBearing = ((360 - wallDeg) % 360);
+        const shortSide = Math.min(widthFt, heightFt);
+        const longSide = Math.max(widthFt, heightFt);
+        const aisles = Math.max(1, Math.min(12, Math.floor((shortSide * 0.78) / 22)));
+        const bays = Math.max(2, Math.min(16, Math.floor((longSide * 0.78) / 14)));
+        return { sqFt, widthFt, heightFt, aisles, bays, alignBearing };
+      }
+
+      function renderSatelliteOverlays() {
+        if (!leafMap || !footprintLayerGroup) return;
+        footprintLayerGroup.clearLayers();
+        dockLayerGroup.clearLayers();
+        yardLayerGroup.clearLayers();
+
+        // 1. Warehouse Footprint Polygon
+        const pts = state.footprint || [];
+        document.getElementById('fp-points-count').textContent = String(pts.length);
+        const clearBtn = document.getElementById('btn-sat-clear-footprint');
+        const genBtn = document.getElementById('btn-sat-generate-zone');
+        clearBtn.classList.toggle('hidden', pts.length === 0);
+        genBtn.classList.toggle('hidden', pts.length < 3);
+        const alignBtn = document.getElementById('btn-sat-align-wall');
+        if (alignBtn) alignBtn.classList.toggle('hidden', pts.length < 3);
+
+        if (pts.length >= 2) {
+          L.polygon(pts, {
+            color: '#f59e0b',
+            weight: 2.5,
+            fillColor: '#4f46e5',
+            fillOpacity: 0.28,
+            dashArray: '6 4'
+          }).addTo(footprintLayerGroup);
+        }
+        pts.forEach((pt, idx) => {
+          L.circleMarker(pt, { radius: 5, color: '#ffffff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1 })
+            .bindTooltip(`Corner ${idx + 1}`, { direction: 'top' })
+            .addTo(footprintLayerGroup);
+        });
+
+        const metrics = computeFootprintMetrics(pts);
+        document.getElementById('fp-area-sqft').textContent = metrics.sqFt ? `${metrics.sqFt.toLocaleString()} sq ft` : '0 sq ft';
+        document.getElementById('fp-dimensions').textContent = metrics.sqFt ? `${metrics.widthFt}ft × ${metrics.heightFt}ft` : '—';
+        detectedWallAngle = metrics.sqFt ? metrics.alignBearing : null;
+        document.getElementById('fp-rack-fit').textContent = metrics.sqFt ? `${metrics.aisles} Aisles × ${metrics.bays} Bays/Side` : '—';
+
+        // 2. Dock Bay Markers
+        state.docks.forEach(d => {
+          if (typeof d.lat !== 'number' || typeof d.lng !== 'number') return;
+          const color = d.status === 'open' ? '#64748b' :
+                        d.status === 'loading' ? '#0284c7' :
+                        d.status === 'unloading' ? '#059669' :
+                        d.status === 'spotted' ? '#d97706' : '#e11d48';
+          const label = d.trailer ? `${d.code} · ${d.trailer}` : `${d.code} (Open)`;
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="trailer-pin" style="background:${color};color:#fff;">${escapeHtml(label)}</div>`,
+            iconSize: [110, 22],
+            iconAnchor: [55, 11]
+          });
+          const marker = L.marker([d.lat, d.lng], { icon }).addTo(dockLayerGroup);
+          marker.on('click', () => openDockModal(d.id));
+        });
+
+        // 3. Yard Trailer Markers
+        state.yardTrailers.forEach(t => {
+          if (typeof t.lat !== 'number' || typeof t.lng !== 'number') return;
+          const color = t.status === 'loaded' ? '#10b981' :
+                        t.status === 'empty' ? '#475569' :
+                        t.status === 'reefer' ? '#06b6d4' :
+                        t.status === 'detained' ? '#f59e0b' : '#e11d48';
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="trailer-pin" style="background:${color};color:#fff;">🚚 ${escapeHtml(t.number)}</div>`,
+            iconSize: [96, 22],
+            iconAnchor: [48, 11]
+          });
+          const marker = L.marker([t.lat, t.lng], { icon }).addTo(yardLayerGroup);
+          marker.on('click', () => openTrailerModal(t.id));
+        });
+      }
+
+      function renderYardAndDockPanels() {
+        document.getElementById('count-docks-tab').textContent = String(state.docks.length);
+        document.getElementById('count-yard-tab').textContent = String(state.yardTrailers.length);
+
+        const docksOccupied = state.docks.filter(d => d.trailer && d.status !== 'open').length;
+        document.getElementById('kpi-trailers').textContent = `${docksOccupied} / ${state.yardTrailers.length}`;
+
+        // Render Dock Bays List
+        const dockPanel = document.getElementById('yard-panel-docks');
+        dockPanel.innerHTML = state.docks.map(d => {
+          const badgeCls = {
+            open: 'bg-slate-100 text-slate-600',
+            loading: 'bg-sky-100 text-sky-800',
+            unloading: 'bg-emerald-100 text-emerald-800',
+            spotted: 'bg-amber-100 text-amber-800',
+            maintenance: 'bg-rose-100 text-rose-800'
+          }[d.status] || 'bg-slate-100 text-slate-600';
+
+          return `
+            <div class="border border-slate-200 rounded-lg p-2.5 bg-slate-50/70 hover:border-indigo-300 transition-colors">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono-code text-xs font-bold text-slate-900">${escapeHtml(d.code)}</span>
+                  <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">${escapeHtml(d.type)}</span>
+                </div>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize ${badgeCls}">${escapeHtml(d.status)}</span>
+              </div>
+              <div class="mt-1.5 text-xs text-slate-700 flex items-center justify-between gap-2">
+                <span class="truncate">${d.trailer ? `<strong class="font-mono-code">${escapeHtml(d.trailer)}</strong> • ${escapeHtml(d.carrier || 'Carrier')}` : '<span class="text-slate-400 italic">No trailer docked</span>'}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${d.trailer ? `<button type="button" data-pull-to-yard="${d.id}" class="px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 text-amber-800 rounded hover:bg-amber-200" title="Move trailer to Yard">→ Yard</button>` : ''}
+                  <button type="button" data-edit-dock="${d.id}" class="px-1.5 py-0.5 text-[10px] font-semibold bg-white border border-slate-200 rounded hover:bg-slate-100">Edit</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Render Yard Trailers List
+        const yardPanel = document.getElementById('yard-panel-trailers');
+        const openDocks = state.docks.filter(d => d.status === 'open' || !d.trailer);
+        yardPanel.innerHTML = state.yardTrailers.length === 0
+          ? '<p class="text-xs text-slate-400 text-center py-6">No trailers currently in the yard.</p>'
+          : state.yardTrailers.map(t => {
+              const badgeCls = {
+                loaded: 'bg-emerald-100 text-emerald-800',
+                empty: 'bg-slate-200 text-slate-700',
+                reefer: 'bg-cyan-100 text-cyan-800',
+                detained: 'bg-amber-100 text-amber-800',
+                maintenance: 'bg-rose-100 text-rose-800'
+              }[t.status] || 'bg-slate-100 text-slate-700';
+
+              return `
+                <div class="border border-slate-200 rounded-lg p-2.5 bg-slate-50/70 hover:border-indigo-300 transition-colors">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-mono-code text-xs font-bold text-slate-900">${escapeHtml(t.number)}</span>
+                      <span class="font-mono-code text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">${escapeHtml(t.spot)}</span>
+                    </div>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize ${badgeCls}">${escapeHtml(t.status)}</span>
+                  </div>
+                  <div class="mt-1 text-[11px] text-slate-600 truncate">${escapeHtml(t.carrier || 'Unassigned Carrier')}${t.seal ? ' • Seal ' + escapeHtml(t.seal) : ''}</div>
+                  <div class="mt-2 flex items-center justify-between gap-1.5">
+                    ${openDocks.length > 0
+                      ? `<button type="button" data-dispatch-dock="${t.id}" class="px-2 py-1 text-[10px] font-semibold bg-emerald-600 text-white rounded hover:bg-emerald-700">Move to ${escapeHtml(openDocks[0].code)}</button>`
+                      : '<span class="text-[10px] text-slate-400">All docks full</span>'}
+                    <button type="button" data-edit-trailer="${t.id}" class="px-2 py-1 text-[10px] font-semibold bg-white border border-slate-200 rounded hover:bg-slate-100">Edit</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+        // Sync Floor Map North Wall Dock Strip
+        const floorStrip = document.getElementById('floor-dock-strip');
+        floorStrip.innerHTML = state.docks.map(d => {
+          const hasTrailer = !!d.trailer && d.status !== 'open';
+          const cls = hasTrailer
+            ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+            : (d.status === 'maintenance' ? 'border-rose-300 bg-rose-50 text-rose-900' : 'border-slate-300 bg-white text-slate-700');
+          return `
+            <button type="button" data-edit-dock="${d.id}" class="text-left rounded-lg border px-2.5 py-1.5 transition-all hover:shadow-sm ${cls}">
+              <div class="flex items-center justify-between text-[10px] font-mono-code font-bold">
+                <span>${escapeHtml(d.code)}</span>
+                <span class="uppercase opacity-75">${escapeHtml(d.type.slice(0, 3))}</span>
+              </div>
+              <div class="text-[11px] font-mono-code font-semibold truncate mt-0.5">
+                ${hasTrailer ? `🚚 ${escapeHtml(d.trailer)}` : (d.status === 'maintenance' ? 'Out of Service' : 'Open Bay')}
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // ---------- KPIs & Sync ----------
+      function updateKPIs(allLocations) {
+        const totalZones = state.zones.length;
+        let totalAisles = 0, totalBays = 0;
+        for (const z of state.zones) {
+          totalAisles += z.aisles;
+          totalBays += z.aisles * z.sides * z.baysPerSide;
+        }
+        const totalBins = allLocations.length;
+        const usedBins = allLocations.filter(l => l.status === 'occupied' || l.status === 'reserved').length;
+        const util = totalBins > 0 ? Math.round((usedBins / totalBins) * 100) : 0;
+
+        document.getElementById('kpi-zones-aisles').textContent = `${totalZones} / ${totalAisles}`;
+        document.getElementById('kpi-bays').textContent = totalBays.toLocaleString();
+        document.getElementById('kpi-bins').textContent = totalBins.toLocaleString();
+        document.getElementById('kpi-util').textContent = `${util}%`;
+
+        if (state.zones.length > 0) {
+          const sample = buildLocationParts(state.zones[0], 0, 0, 0, 0, 0, state.schema);
+          document.getElementById('kpi-format-sample').textContent = state.schema.showCheckDigit
+            ? `${sample.code}  [${sample.checkDigit}]`
+            : sample.code;
+        }
+      }
+
+      function syncZoneDropdowns() {
+        const mapSel = document.getElementById('map-zone-filter');
+        const dirSel = document.getElementById('dir-zone-filter');
+        const prevMap = mapSel.value || 'ALL';
+        const prevDir = dirSel.value || 'ALL';
+        const opts = `<option value="ALL">All Zones</option>` +
+          state.zones.map(z => `<option value="${z.id}">Zone ${escapeHtml(z.code)} — ${escapeHtml(z.name)}</option>`).join('');
+        mapSel.innerHTML = opts;
+        dirSel.innerHTML = opts;
+        mapSel.value = state.zones.some(z => z.id === prevMap) ? prevMap : 'ALL';
+        dirSel.value = state.zones.some(z => z.id === prevDir) ? prevDir : 'ALL';
+        mapZoneFilter = mapSel.value;
+      }
+
+      // ---------- Floor Map & Inspector ----------
+      function getBayStats(zone, aisleIdx, sideIdx, bayIdx) {
+        let total = 0, occupied = 0, reserved = 0, blocked = 0, matchesSearch = false;
+        const q = mapSearchQuery.trim().toLowerCase();
+        for (let l = 0; l < zone.levels; l++) {
+          for (let p = 0; p < zone.binsPerLevel; p++) {
+            total++;
+            const key = makeBinKey(zone.id, aisleIdx, sideIdx, bayIdx, l, p);
+            const rec = getBinRecord(key);
+            if (rec.status === 'occupied') occupied++;
+            else if (rec.status === 'reserved') reserved++;
+            else if (rec.status === 'blocked') blocked++;
+            if (q) {
+              const parts = buildLocationParts(zone, aisleIdx, sideIdx, bayIdx, l, p, state.schema);
+              if (parts.code.toLowerCase().includes(q) || parts.bayCode.toLowerCase().includes(q) ||
+                  (rec.sku && rec.sku.toLowerCase().includes(q)) || (rec.note && rec.note.toLowerCase().includes(q))) {
+                matchesSearch = true;
+              }
+            }
+          }
+        }
+        return { total, occupied, reserved, blocked, matchesSearch };
+      }
+
+      function renderBayCell(zone, aisleIdx, sideIdx, bayIdx) {
+        const bayLabel = formatBay(sideIdx, bayIdx, zone.baysPerSide, zone.sides, state.schema);
+        const stats = getBayStats(zone, aisleIdx, sideIdx, bayIdx);
+        const isSelected = selectedBay.zoneId === zone.id && selectedBay.aisleIdx === aisleIdx && selectedBay.sideIdx === sideIdx && selectedBay.bayIdx === bayIdx;
+        const usedRatio = stats.total > 0 ? (stats.occupied + stats.reserved) / stats.total : 0;
+
+        let bgClass = 'bg-white border-slate-300 text-slate-800';
+        if (showHeatView) {
+          if (stats.blocked > 0 && usedRatio === 0) bgClass = 'bg-rose-100 border-rose-300 text-rose-900';
+          else if (usedRatio >= 0.75) bgClass = 'bg-emerald-600 border-emerald-700 text-white';
+          else if (usedRatio >= 0.4) bgClass = 'bg-emerald-300 border-emerald-400 text-emerald-950';
+          else if (usedRatio > 0) bgClass = 'bg-emerald-100 border-emerald-300 text-emerald-900';
+          else bgClass = 'bg-slate-50 border-slate-200 text-slate-500';
+        } else {
+          if (stats.blocked > 0) bgClass = 'bg-rose-50 border-rose-300 text-rose-900';
+          else if (stats.occupied > 0) bgClass = 'bg-white border-emerald-400 text-slate-900';
+          else if (stats.reserved > 0) bgClass = 'bg-amber-50 border-amber-300 text-amber-900';
+        }
+
+        const occPct = stats.total ? (stats.occupied / stats.total) * 100 : 0;
+        const resPct = stats.total ? (stats.reserved / stats.total) * 100 : 0;
+        const blkPct = stats.total ? (stats.blocked / stats.total) * 100 : 0;
+
+        return `
+          <button type="button" data-bay-zone="${zone.id}" data-bay-aisle="${aisleIdx}" data-bay-side="${sideIdx}" data-bay-idx="${bayIdx}"
+            class="bay-cell relative rounded-md border px-1.5 py-1.5 text-center cursor-pointer min-w-[44px] flex-1 ${bgClass} ${isSelected ? 'bay-selected' : ''} ${stats.matchesSearch ? 'bay-match' : ''}">
+            <div class="text-[11px] font-mono-code font-bold leading-tight">${escapeHtml(bayLabel)}</div>
+            <div class="mt-1 h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden flex">
+              ${occPct > 0 ? `<span style="width:${occPct}%" class="bg-emerald-500 h-full"></span>` : ''}
+              ${resPct > 0 ? `<span style="width:${resPct}%" class="bg-amber-400 h-full"></span>` : ''}
+              ${blkPct > 0 ? `<span style="width:${blkPct}%" class="bg-rose-500 h-full"></span>` : ''}
+            </div>
+          </button>`;
+      }
+
+      function renderFloorMap() {
+        const container = document.getElementById('floor-map-zones');
+        const zonesToShow = mapZoneFilter === 'ALL' ? state.zones : state.zones.filter(z => z.id === mapZoneFilter);
+        if (zonesToShow.length === 0) {
+          container.innerHTML = `<div class="text-center py-12 bg-white rounded-xl border border-dashed border-slate-300"><p class="text-sm font-semibold text-slate-700">No warehouse zones configured</p></div>`;
+          return;
+        }
+        let matchTotal = 0;
+        container.innerHTML = zonesToShow.map(zone => {
+          const c = ZONE_COLORS[zone.color] || ZONE_COLORS.indigo;
+          const totalZoneBins = zone.aisles * zone.sides * zone.baysPerSide * zone.levels * zone.binsPerLevel;
+          const aislesHtml = Array.from({ length: zone.aisles }, (_, aIdx) => {
+            const aisleLabel = formatAisle(aIdx, state.schema);
+            const isReverse = state.schema.pickStrategy === 'serpentine' && (aIdx % 2 === 1);
+            const leftBays = Array.from({ length: zone.baysPerSide }, (_, bIdx) => {
+              if (getBayStats(zone, aIdx, 0, bIdx).matchesSearch) matchTotal++;
+              return renderBayCell(zone, aIdx, 0, bIdx);
+            }).join('');
+            const rightBays = zone.sides === 2
+              ? Array.from({ length: zone.baysPerSide }, (_, bIdx) => {
+                  if (getBayStats(zone, aIdx, 1, bIdx).matchesSearch) matchTotal++;
+                  return renderBayCell(zone, aIdx, 1, bIdx);
+                }).join('')
+              : '';
+            const arrowDir = isReverse ? '←' : '→';
+            const pickArrowBar = showPickPath
+              ? `<div class="flex items-center justify-between px-2 py-0.5 text-[10px] font-mono-code font-semibold text-indigo-600/80 select-none"><span>${isReverse ? 'EXIT' : 'START'}</span><span class="tracking-widest">${arrowDir} ${arrowDir} ${arrowDir} ${arrowDir}</span><span>${isReverse ? 'START' : 'NEXT'}</span></div>`
+              : '';
+            return `
+              <div class="bg-white/90 border border-slate-200 rounded-lg p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] font-mono-code font-bold text-slate-700 flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px]">AISLE ${escapeHtml(aisleLabel)}</span>
+                    <span class="text-[10px] font-sans font-normal text-slate-500">${zone.sides === 2 ? 'Left / Right Racks' : 'Single Row'}</span>
+                  </span>
+                  <span class="text-[10px] text-slate-400 font-mono-code">${zone.levels}L × ${zone.binsPerLevel}B</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-5 text-[10px] font-bold text-slate-400 uppercase text-center shrink-0">${zone.sides === 2 ? 'L' : 'R'}</span>
+                  <div class="flex-1 flex gap-1.5">${leftBays}</div>
+                </div>
+                ${zone.sides === 2 ? `
+                  <div class="my-1.5 ml-6 rounded bg-slate-100/90 border border-dashed border-slate-200 min-h-[20px] flex flex-col justify-center">${pickArrowBar || '<div class="text-center text-[9px] uppercase tracking-widest text-slate-400 py-0.5">Walkway</div>'}</div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-5 text-[10px] font-bold text-slate-400 uppercase text-center shrink-0">R</span>
+                    <div class="flex-1 flex gap-1.5">${rightBays}</div>
+                  </div>` : (showPickPath ? `<div class="mt-1 ml-6 rounded bg-slate-100/80">${pickArrowBar}</div>` : '')}
+              </div>`;
+          }).join('');
+
+          return `
+            <div class="rounded-xl border ${c.border} ${c.bg} p-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-xs font-mono-code font-bold ${c.badge}">ZONE ${escapeHtml(zone.code)}</span>
+                  <h3 class="text-sm font-bold ${c.header}">${escapeHtml(zone.name)}</h3>
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${c.lightBadge}">${totalZoneBins} bins</span>
+                </div>
+                <button type="button" data-edit-zone="${zone.id}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white/80 hover:bg-white text-slate-700 border border-slate-200/80">
+                  <i data-lucide="settings-2" class="w-3 h-3"></i><span>Configure</span>
+                </button>
+              </div>
+              <div class="space-y-3">${aislesHtml}</div>
+            </div>`;
+        }).join('');
+
+        const matchBadge = document.getElementById('search-match-count');
+        if (mapSearchQuery.trim()) {
+          matchBadge.classList.remove('hidden');
+          matchBadge.textContent = `${matchTotal} matching bay${matchTotal === 1 ? '' : 's'}`;
+        } else {
+          matchBadge.classList.add('hidden');
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function renderInspector() {
+        const zone = state.zones.find(z => z.id === selectedBay.zoneId) || state.zones[0];
+        const body = document.getElementById('inspector-body');
+        const titleEl = document.getElementById('inspector-bay-title');
+        const badgeEl = document.getElementById('inspector-zone-badge');
+        if (!zone) {
+          titleEl.textContent = 'No Zone Selected'; badgeEl.textContent = '';
+          body.innerHTML = '<p class="text-xs text-slate-500">Add a zone to inspect rack elevations.</p>';
+          return;
+        }
+        selectedBay.zoneId = zone.id;
+        selectedBay.aisleIdx = Math.min(selectedBay.aisleIdx, zone.aisles - 1);
+        selectedBay.sideIdx = Math.min(selectedBay.sideIdx, zone.sides - 1);
+        selectedBay.bayIdx = Math.min(selectedBay.bayIdx, zone.baysPerSide - 1);
+
+        const sampleParts = buildLocationParts(zone, selectedBay.aisleIdx, selectedBay.sideIdx, selectedBay.bayIdx, 0, 0, state.schema);
+        titleEl.textContent = `Bay ${sampleParts.bayCode}`;
+        badgeEl.textContent = `Zone ${zone.code} • ${zone.sides === 1 ? 'Lane' : (selectedBay.sideIdx === 0 ? 'Left' : 'Right')}`;
+
+        const defaultKey = makeBinKey(zone.id, selectedBay.aisleIdx, selectedBay.sideIdx, selectedBay.bayIdx, 0, 0);
+        if (!selectedBinKey.startsWith(`${zone.id}|${selectedBay.aisleIdx}|${selectedBay.sideIdx}|${selectedBay.bayIdx}|`)) {
+          selectedBinKey = defaultKey;
+        }
+
+        const levelsHtml = [];
+        for (let l = zone.levels - 1; l >= 0; l--) {
+          const levelCode = formatLevel(l, zone.levels, state.schema);
+          const isFloor = l === 0;
+          const binsHtml = [];
+          for (let p = 0; p < zone.binsPerLevel; p++) {
+            const key = makeBinKey(zone.id, selectedBay.aisleIdx, selectedBay.sideIdx, selectedBay.bayIdx, l, p);
+            const parts = buildLocationParts(zone, selectedBay.aisleIdx, selectedBay.sideIdx, selectedBay.bayIdx, l, p, state.schema);
+            const rec = getBinRecord(key);
+            const isActive = key === selectedBinKey;
+            const statusStyle = {
+              occupied: 'bg-emerald-50 border-emerald-400 text-emerald-950',
+              reserved: 'bg-amber-50 border-amber-400 text-amber-950',
+              blocked: 'bg-rose-50 border-rose-400 text-rose-950',
+              empty: 'bg-white border-slate-200 text-slate-700'
+            }[rec.status] || 'bg-white border-slate-200 text-slate-700';
+
+            binsHtml.push(`
+              <button type="button" data-select-bin="${key}"
+                class="flex-1 rounded-lg border px-2 py-2 text-left transition-all cursor-pointer ${statusStyle} ${isActive ? 'ring-2 ring-indigo-600 shadow-sm' : 'hover:border-slate-400'}">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-mono-code text-[11px] font-bold truncate">${escapeHtml(parts.code)}</span>
+                  <span class="w-2 h-2 rounded-full shrink-0 ${rec.status === 'occupied' ? 'bg-emerald-500' : rec.status === 'reserved' ? 'bg-amber-400' : rec.status === 'blocked' ? 'bg-rose-500' : 'bg-slate-300'}"></span>
+                </div>
+                <div class="text-[10px] opacity-75 truncate mt-0.5">${rec.sku ? escapeHtml(rec.sku) : (rec.status === 'empty' ? 'Empty' : rec.status)}</div>
+              </button>`);
+          }
+          levelsHtml.push(`
+            <div class="flex items-center gap-2">
+              <div class="w-10 shrink-0 text-right">
+                <span class="inline-block font-mono-code text-[11px] font-bold px-1.5 py-0.5 rounded ${isFloor ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-600'}">${escapeHtml(levelCode)}</span>
+                <div class="text-[9px] text-slate-400 leading-tight mt-0.5">${isFloor ? 'Floor' : 'Tier ' + (l + 1)}</div>
+              </div>
+              <div class="flex-1 flex gap-1.5 border-b-2 border-slate-300 pb-1.5">${binsHtml.join('')}</div>
+            </div>`);
+        }
+
+        const [, aStr, sStr, bStr, lStr, pStr] = selectedBinKey.split('|');
+        const selParts = buildLocationParts(zone, Number(aStr), Number(sStr), Number(bStr), Number(lStr), Number(pStr), state.schema);
+        const selRec = getBinRecord(selectedBinKey);
+
+        body.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">Vertical Rack Profile</span>
+              <span class="text-[10px] text-slate-400">Top Reserve ↑ / Floor ↓</span>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">${levelsHtml.join('')}</div>
+          </div>
+          <div class="border-t border-slate-200 pt-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Selected Bin Address</p>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="font-mono-code text-base font-bold text-slate-900">${escapeHtml(selParts.code)}</span>
+                  ${state.schema.showCheckDigit ? `<span class="px-1.5 py-0.5 rounded bg-slate-900 text-emerald-400 font-mono-code text-[11px] font-bold">CK ${selParts.checkDigit}</span>` : ''}
+                </div>
+              </div>
+              <button type="button" id="inspector-copy-code" data-copy="${escapeHtml(selParts.code)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy</span>
+              </button>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-lg p-2.5">
+              ${generateBarcodeSVG(selParts.code, 34)}
+              <div class="flex items-center justify-between text-[10px] font-mono-code text-slate-500 mt-1"><span>CODE-39</span><span>*${escapeHtml(selParts.code)}*</span></div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1.5">Bin Status</label>
+              <div class="grid grid-cols-4 gap-1.5">
+                ${['empty', 'occupied', 'reserved', 'blocked'].map(st => {
+                  const active = selRec.status === st;
+                  return `<button type="button" data-set-status="${st}" class="py-1.5 text-[11px] font-semibold rounded-lg border capitalize ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${st}</button>`;
+                }).join('')}
+              </div>
+            </div>
+            <div class="grid grid-cols-1 gap-2.5">
+              <div>
+                <label for="bin-sku-input" class="block text-[11px] font-semibold text-slate-600 mb-1">Assigned SKU / Lot</label>
+                <input type="text" id="bin-sku-input" value="${escapeHtml(selRec.sku)}" placeholder="e.g. SKU-1042" class="w-full px-2.5 py-1.5 text-xs font-mono-code bg-slate-50 border border-slate-200 rounded-lg" />
+              </div>
+              <div>
+                <label for="bin-note-input" class="block text-[11px] font-semibold text-slate-600 mb-1">Bin Note / Handling</label>
+                <input type="text" id="bin-note-input" value="${escapeHtml(selRec.note)}" placeholder="e.g. Fragile, 24 units per case" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <button type="button" id="inspector-print-bay" class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                <i data-lucide="barcode" class="w-3.5 h-3.5"></i><span>Open Bay Labels</span>
+              </button>
+              <button type="button" id="inspector-save-bin" class="px-3.5 py-1.5 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Update Bin</button>
+            </div>
+          </div>`;
+
+        document.getElementById('inspector-copy-code').addEventListener('click', (e) => copyText(e.currentTarget.getAttribute('data-copy')));
+        body.querySelectorAll('[data-select-bin]').forEach(btn => {
+          btn.addEventListener('click', () => { selectedBinKey = btn.getAttribute('data-select-bin'); renderInspector(); });
+        });
+        body.querySelectorAll('[data-set-status]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const newStatus = btn.getAttribute('data-set-status');
+            state.binData[selectedBinKey] = {
+              status: newStatus,
+              sku: document.getElementById('bin-sku-input').value.trim(),
+              note: document.getElementById('bin-note-input').value.trim()
+            };
+            saveState(); renderAll(); showToast(`Bin marked ${newStatus}`);
+          });
+        });
+        document.getElementById('inspector-save-bin').addEventListener('click', () => {
+          const skuVal = document.getElementById('bin-sku-input').value.trim();
+          const noteVal = document.getElementById('bin-note-input').value.trim();
+          const cur = getBinRecord(selectedBinKey);
+          state.binData[selectedBinKey] = { status: (skuVal && cur.status === 'empty') ? 'occupied' : cur.status, sku: skuVal, note: noteVal };
+          saveState(); renderAll(); showToast('Bin details updated');
+        });
+        document.getElementById('inspector-print-bay').addEventListener('click', () => {
+          switchTab('labels');
+          document.getElementById('label-zone').value = zone.id;
+          populateLabelAisleAndBay(zone.id, selectedBay.aisleIdx, `${selectedBay.sideIdx}-${selectedBay.bayIdx}`);
+          renderLabels();
+        });
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // ---------- Schema & Decoder ----------
+      function renderSchemaView() {
+        const s = state.schema;
+        document.getElementById('rule-delimiter').value = s.delimiter;
+        document.getElementById('rule-aisle-format').value = s.aisleFormat;
+        document.getElementById('rule-bay-mode').value = s.bayMode;
+        document.getElementById('rule-level-format').value = s.levelFormat;
+        document.getElementById('rule-bin-format').value = s.binFormat;
+        document.getElementById('rule-pick-strategy').value = s.pickStrategy;
+        document.getElementById('rule-include-single-bin').checked = !!s.includeSingleBin;
+        document.getElementById('rule-show-checkdigit').checked = !!s.showCheckDigit;
+
+        const zone = state.zones[0] || { code: 'A', aisles: 3, sides: 2, baysPerSide: 6, levels: 4, binsPerLevel: 2 };
+        const p = buildLocationParts(zone, 0, 1, 2, 1, 1, s);
+        const delimSpan = s.delimiter ? `<span class="text-slate-500">${escapeHtml(s.delimiter)}</span>` : '';
+        const pills = [
+          `<span class="px-2 py-0.5 rounded bg-indigo-500/25 border border-indigo-400/40 text-indigo-200">${escapeHtml(p.zPart)}<span class="block text-[9px] font-sans font-normal text-indigo-300 text-center">Zone</span></span>`,
+          `<span class="px-2 py-0.5 rounded bg-sky-500/25 border border-sky-400/40 text-sky-200">${escapeHtml(p.aPart)}<span class="block text-[9px] font-sans font-normal text-sky-300 text-center">Aisle</span></span>`,
+          `<span class="px-2 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/40 text-emerald-200">${escapeHtml(p.bPart)}<span class="block text-[9px] font-sans font-normal text-emerald-300 text-center">Bay</span></span>`,
+          `<span class="px-2 py-0.5 rounded bg-amber-500/25 border border-amber-400/40 text-amber-200">${escapeHtml(p.lPart)}<span class="block text-[9px] font-sans font-normal text-amber-300 text-center">Level</span></span>`
+        ];
+        if (p.pPart !== null) pills.push(`<span class="px-2 py-0.5 rounded bg-rose-500/25 border border-rose-400/40 text-rose-200">${escapeHtml(p.pPart)}<span class="block text-[9px] font-sans font-normal text-rose-300 text-center">Bin</span></span>`);
+        document.getElementById('schema-anatomy').innerHTML = pills.join(delimSpan) + (s.showCheckDigit ? `<span class="ml-2 px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-emerald-400 text-sm">CK ${p.checkDigit}</span>` : '');
+        document.getElementById('schema-anatomy-desc').textContent = `Example: Zone ${zone.code}, Aisle 1, Right Side Bay 3, Level 2${p.pPart !== null ? ', Position 2' : ''}.`;
+        runDecoder();
+      }
+
+      function runDecoder() {
+        const input = document.getElementById('decoder-input').value.trim().toUpperCase();
+        const out = document.getElementById('decoder-result');
+        if (!input) {
+          out.innerHTML = `<div class="text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-lg p-3 text-center">Type a code or click "Sample" to validate a location.</div>`;
+          return;
+        }
+        const all = generateAllLocations();
+        const exact = all.find(l => l.code.toUpperCase() === input);
+        if (exact) {
+          out.innerHTML = `
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800">Valid Location Found</span>
+                <span class="font-mono-code text-[11px] font-bold bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">Pick #${exact.pickSeq}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs text-slate-700 pt-1">
+                <div>Zone: <strong>${escapeHtml(exact.zone.code)}</strong></div>
+                <div>Aisle: <strong>${escapeHtml(exact.aPart)} (${exact.sideLabel})</strong></div>
+                <div>Bay / Level: <strong>${escapeHtml(exact.bPart)} / ${escapeHtml(exact.lPart)}</strong></div>
+                <div>Check Digit: <strong class="font-mono-code">${exact.checkDigit}</strong></div>
+              </div>
+              <button type="button" id="decoder-jump-btn" class="mt-2 w-full py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">Locate on Floor Map</button>
+            </div>`;
+          document.getElementById('decoder-jump-btn').addEventListener('click', () => {
+            selectedBay = { zoneId: exact.zone.id, aisleIdx: exact.aisleIdx, sideIdx: exact.sideIdx, bayIdx: exact.bayIdx };
+            selectedBinKey = exact.key;
+            mapSearchQuery = exact.code;
+            document.getElementById('map-search').value = exact.code;
+            document.getElementById('map-search-clear').classList.remove('hidden');
+            switchTab('map'); renderAll();
+          });
+        } else {
+          out.innerHTML = `<div class="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 text-xs text-rose-800 font-semibold">No exact match in active layout.</div>`;
+        }
+      }
+
+      // ---------- Directory ----------
+      function renderDirectory(allLocations) {
+        const q = document.getElementById('dir-search').value.trim().toLowerCase();
+        const zFilter = document.getElementById('dir-zone-filter').value;
+        const sFilter = document.getElementById('dir-status-filter').value;
+        const filtered = allLocations.filter(loc => {
+          if (zFilter !== 'ALL' && loc.zone.id !== zFilter) return false;
+          if (sFilter !== 'ALL' && loc.status !== sFilter) return false;
+          if (q) return loc.code.toLowerCase().includes(q) || loc.sku.toLowerCase().includes(q) || loc.note.toLowerCase().includes(q);
+          return true;
+        });
+        const totalPages = Math.max(1, Math.ceil(filtered.length / DIR_PAGE_SIZE));
+        if (dirPage > totalPages) dirPage = totalPages;
+        const start = (dirPage - 1) * DIR_PAGE_SIZE;
+        const pageItems = filtered.slice(start, start + DIR_PAGE_SIZE);
+        const tbody = document.getElementById('dir-table-body');
+        tbody.innerHTML = pageItems.length === 0
+          ? `<tr><td colspan="9" class="py-8 text-center text-xs text-slate-400">No locations match the current filter.</td></tr>`
+          : pageItems.map(loc => {
+              const c = ZONE_COLORS[loc.zone.color] || ZONE_COLORS.indigo;
+              return `
+                <tr class="hover:bg-slate-50/80">
+                  <td class="py-2 px-4 font-mono-code text-slate-400">#${loc.pickSeq}</td>
+                  <td class="py-2 px-4 font-mono-code font-bold text-slate-900">${escapeHtml(loc.code)}</td>
+                  <td class="py-2 px-4 font-mono-code text-slate-500">${loc.checkDigit}</td>
+                  <td class="py-2 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${c.lightBadge}">${escapeHtml(loc.zone.code)} • ${escapeHtml(loc.zone.name)}</span></td>
+                  <td class="py-2 px-4 font-mono-code text-slate-600">A${escapeHtml(loc.aPart)} / ${loc.sideLabel} / B${escapeHtml(loc.bPart)}</td>
+                  <td class="py-2 px-4 font-mono-code text-slate-600">L${escapeHtml(loc.lPart)}${loc.pPart !== null ? ' / P' + escapeHtml(loc.pPart) : ''}</td>
+                  <td class="py-2 px-4 capitalize font-semibold">${loc.status}</td>
+                  <td class="py-2 px-4 text-slate-600 max-w-[180px] truncate">${escapeHtml(loc.sku)} ${escapeHtml(loc.note)}</td>
+                  <td class="py-2 px-4 text-right whitespace-nowrap">
+                    <button type="button" data-dir-jump="${loc.key}" class="text-indigo-600 hover:text-indigo-800 font-semibold text-[11px] mr-2">Inspect</button>
+                    <button type="button" data-dir-copy="${escapeHtml(loc.code)}" class="text-slate-500 hover:text-slate-800 text-[11px]">Copy</button>
+                  </td>
+                </tr>`;
+            }).join('');
+
+        document.getElementById('dir-count-info').textContent = `Showing ${filtered.length === 0 ? 0 : start + 1}–${Math.min(start + DIR_PAGE_SIZE, filtered.length)} of ${filtered.length.toLocaleString()} locations`;
+        document.getElementById('dir-page-info').textContent = `${dirPage} / ${totalPages}`;
+        document.getElementById('dir-prev-page').disabled = dirPage <= 1;
+        document.getElementById('dir-next-page').disabled = dirPage >= totalPages;
+
+        tbody.querySelectorAll('[data-dir-copy]').forEach(btn => btn.addEventListener('click', () => copyText(btn.getAttribute('data-dir-copy'))));
+        tbody.querySelectorAll('[data-dir-jump]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-dir-jump');
+            const [zId, a, s, b] = key.split('|');
+            selectedBay = { zoneId: zId, aisleIdx: Number(a), sideIdx: Number(s), bayIdx: Number(b) };
+            selectedBinKey = key;
+            switchTab('map'); renderAll();
+          });
+        });
+      }
+
+      // ---------- Labels ----------
+      function populateLabelSelectors() {
+        const zSel = document.getElementById('label-zone');
+        const prevZ = zSel.value;
+        zSel.innerHTML = state.zones.map(z => `<option value="${z.id}">Zone ${escapeHtml(z.code)} — ${escapeHtml(z.name)}</option>`).join('');
+        const targetZ = state.zones.some(z => z.id === prevZ) ? prevZ : (state.zones[0]?.id || '');
+        zSel.value = targetZ;
+        populateLabelAisleAndBay(targetZ);
+      }
+      function populateLabelAisleAndBay(zoneId, forceAisle = null, forceBay = null) {
+        const zone = state.zones.find(z => z.id === zoneId);
+        const aSel = document.getElementById('label-aisle');
+        const bSel = document.getElementById('label-bay');
+        if (!zone) { aSel.innerHTML = ''; bSel.innerHTML = ''; return; }
+        const prevA = forceAisle !== null ? String(forceAisle) : aSel.value;
+        aSel.innerHTML = Array.from({ length: zone.aisles }, (_, i) => `<option value="${i}">Aisle ${escapeHtml(formatAisle(i, state.schema))}</option>`).join('');
+        aSel.value = Number(prevA) < zone.aisles && prevA !== '' ? prevA : '0';
+        const bayOpts = [`<option value="ALL">All Bays in Aisle</option>`];
+        for (let s = 0; s < zone.sides; s++) {
+          for (let b = 0; b < zone.baysPerSide; b++) {
+            const bLabel = formatBay(s, b, zone.baysPerSide, zone.sides, state.schema);
+            bayOpts.push(`<option value="${s}-${b}">Bay ${escapeHtml(bLabel)}${zone.sides === 2 ? (s === 0 ? ' (Left)' : ' (Right)') : ''}</option>`);
+          }
+        }
+        const prevB = forceBay !== null ? forceBay : bSel.value;
+        bSel.innerHTML = bayOpts.join('');
+        bSel.value = [...bSel.options].some(o => o.value === prevB) ? prevB : '0-0';
+      }
+      function renderLabels() {
+        const zone = state.zones.find(z => z.id === document.getElementById('label-zone').value);
+        const aisleIdx = Number(document.getElementById('label-aisle').value || 0);
+        const bayFilter = document.getElementById('label-bay').value;
+        const style = document.getElementById('label-style').value;
+        const grid = document.getElementById('label-grid');
+        if (!zone) { grid.innerHTML = ''; return; }
+        const c = ZONE_COLORS[zone.color] || ZONE_COLORS.indigo;
+        const items = [];
+        for (let s = 0; s < zone.sides; s++) {
+          for (let b = 0; b < zone.baysPerSide; b++) {
+            if (bayFilter !== 'ALL' && bayFilter !== `${s}-${b}`) continue;
+            for (let l = 0; l < zone.levels; l++) {
+              for (let p = 0; p < zone.binsPerLevel; p++) {
+                items.push({ levelIdx: l, parts: buildLocationParts(zone, aisleIdx, s, b, l, p, state.schema) });
+              }
+            }
+          }
+        }
+        const capped = items.slice(0, 48);
+        document.getElementById('label-sheet-summary').textContent = `Showing ${capped.length} Rack Labels — Zone ${zone.code}, Aisle ${formatAisle(aisleIdx, state.schema)}`;
+        grid.innerHTML = capped.map(item => {
+          const arrow = item.levelIdx === 0 ? '↓' : '↑';
+          if (style === 'totem') {
+            return `<div class="border-2 border-slate-900 rounded-lg p-3 bg-white"><div class="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2"><span class="font-mono-code text-base font-bold text-slate-900">${escapeHtml(item.parts.code)}</span>${state.schema.showCheckDigit ? `<span class="px-1.5 py-0.5 bg-slate-900 text-white font-mono-code text-[11px] font-bold rounded">${item.parts.checkDigit}</span>` : ''}</div>${generateBarcodeSVG(item.parts.code, 30)}</div>`;
+          }
+          return `<div class="border-2 border-slate-900 rounded-lg overflow-hidden bg-white"><div class="h-2.5 w-full" style="background-color:${c.accent}"></div><div class="p-3"><div class="flex items-start justify-between gap-2 mb-2"><div><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">ZONE ${escapeHtml(zone.code)} • ${escapeHtml(zone.name)}</div><div class="font-mono-code text-lg font-bold text-slate-900 mt-0.5">${escapeHtml(item.parts.code)}</div></div><div class="flex flex-col items-end gap-1"><span class="w-7 h-7 rounded bg-slate-900 text-white font-bold text-base flex items-center justify-center">${arrow}</span>${state.schema.showCheckDigit ? `<span class="font-mono-code text-[10px] font-bold text-slate-700 border border-slate-300 px-1 rounded">CK ${item.parts.checkDigit}</span>` : ''}</div></div>${generateBarcodeSVG(item.parts.code, 36)}<div class="text-center font-mono-code text-[10px] text-slate-500 mt-1">*${escapeHtml(item.parts.code)}*</div></div></div>`;
+        }).join('');
+      }
+
+      // ---------- CSV & JSON Export ----------
+      function downloadFile(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 500);
+      }
+      function exportCSV() {
+        const all = generateAllLocations();
+        const headers = ['PickSeq', 'LocationCode', 'CheckDigit', 'ZoneCode', 'ZoneName', 'Aisle', 'Side', 'Bay', 'Level', 'Bin', 'Status', 'SKU', 'Notes'];
+        const rows = all.map(l => [l.pickSeq, l.code, l.checkDigit, l.zone.code, l.zone.name, l.aPart, l.sideLabel, l.bPart, l.lPart, l.pPart ?? '', l.status, l.sku, l.note].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+        downloadFile([headers.join(','), ...rows].join('\n'), 'warehouse-locations.csv', 'text/csv;charset=utf-8;');
+        showToast(`Exported ${all.length} bin locations`);
+      }
+      function exportYardCSV() {
+        const headers = ['Category', 'SpotOrDoor', 'FlowOrType', 'Status', 'TrailerNumber', 'Carrier', 'Seal', 'Lat', 'Lng', 'Notes'];
+        const rows = [
+          ...state.docks.map(d => ['DOCK_BAY', d.code, d.type, d.status, d.trailer, d.carrier, d.seal, d.lat, d.lng, d.note]),
+          ...state.yardTrailers.map(t => ['YARD_TRAILER', t.spot, 'YARD', t.status, t.number, t.carrier, t.seal, t.lat, t.lng, t.note])
+        ].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+        downloadFile([headers.join(','), ...rows].join('\n'), 'warehouse-yard-dock-trailers.csv', 'text/csv;charset=utf-8;');
+        showToast('Exported Dock & Yard Trailers CSV');
+      }
+      function exportJSON() {
+        downloadFile(JSON.stringify(state, null, 2), 'waregrid-satellite-layout.json', 'application/json');
+        showToast('Full layout JSON exported');
+      }
+
+      // ---------- Modals: Zone, Dock, Yard Trailer ----------
+      function openZoneModal(zoneId = null, presetDims = null) {
+        const modal = document.getElementById('zone-modal');
+        const deleteBtn = document.getElementById('zf-delete-btn');
+        if (zoneId) {
+          const z = state.zones.find(item => item.id === zoneId);
+          if (!z) return;
+          document.getElementById('zone-modal-title').textContent = `Configure Zone ${z.code}`;
+          document.getElementById('zf-id').value = z.id;
+          document.getElementById('zf-code').value = z.code;
+          document.getElementById('zf-name').value = z.name;
+          document.getElementById('zf-color').value = z.color;
+          document.getElementById('zf-sides').value = String(z.sides);
+          document.getElementById('zf-aisles').value = z.aisles;
+          document.getElementById('zf-bays').value = z.baysPerSide;
+          document.getElementById('zf-levels').value = z.levels;
+          document.getElementById('zf-bins').value = z.binsPerLevel;
+          deleteBtn.classList.toggle('hidden', state.zones.length <= 1);
+        } else {
+          const usedCodes = new Set(state.zones.map(z => z.code.toUpperCase()));
+          let nextCode = 'D';
+          for (let c = 65; c <= 90; c++) { const ch = String.fromCharCode(c); if (!usedCodes.has(ch)) { nextCode = ch; break; } }
+          document.getElementById('zone-modal-title').textContent = presetDims ? 'Generate Zone from Satellite Footprint' : 'Add Warehouse Zone';
+          document.getElementById('zf-id').value = '';
+          document.getElementById('zf-code').value = nextCode;
+          document.getElementById('zf-name').value = presetDims ? `Satellite Zone (${presetDims.sqFt.toLocaleString()} sq ft)` : '';
+          document.getElementById('zf-color').value = 'violet';
+          document.getElementById('zf-sides').value = '2';
+          document.getElementById('zf-aisles').value = presetDims ? presetDims.aisles : 2;
+          document.getElementById('zf-bays').value = presetDims ? presetDims.bays : 5;
+          document.getElementById('zf-levels').value = '4';
+          document.getElementById('zf-bins').value = '2';
+          deleteBtn.classList.add('hidden');
+        }
+        updateZoneFormPreview();
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+      }
+      function closeZoneModal() {
+        const m = document.getElementById('zone-modal'); m.classList.add('hidden'); m.classList.remove('flex');
+      }
+      function updateZoneFormPreview() {
+        const aisles = Math.max(1, Number(document.getElementById('zf-aisles').value) || 1);
+        const sides = Number(document.getElementById('zf-sides').value) || 2;
+        const bays = Math.max(1, Number(document.getElementById('zf-bays').value) || 1);
+        const levels = Math.max(1, Number(document.getElementById('zf-levels').value) || 1);
+        const bins = Math.max(1, Number(document.getElementById('zf-bins').value) || 1);
+        document.getElementById('zf-preview-count').textContent = `Generates ${aisles * sides * bays} rack bays and ${(aisles * sides * bays * levels * bins).toLocaleString()} unique bin locations.`;
+      }
+
+      function openDockModal(dockId = null) {
+        const modal = document.getElementById('dock-modal');
+        const delBtn = document.getElementById('df-delete-btn');
+        if (dockId) {
+          const d = state.docks.find(x => x.id === dockId);
+          if (!d) return;
+          document.getElementById('dock-modal-title').textContent = `Manage ${d.code}`;
+          document.getElementById('df-id').value = d.id;
+          document.getElementById('df-code').value = d.code;
+          document.getElementById('df-type').value = d.type;
+          document.getElementById('df-status').value = d.status;
+          document.getElementById('df-trailer').value = d.trailer || '';
+          document.getElementById('df-carrier').value = d.carrier || '';
+          document.getElementById('df-seal').value = d.seal || '';
+          document.getElementById('df-note').value = d.note || '';
+          delBtn.classList.remove('hidden');
+        } else {
+          const nextNum = pad(state.docks.length + 1, 2);
+          document.getElementById('dock-modal-title').textContent = 'Add Dock Door';
+          document.getElementById('df-id').value = '';
+          document.getElementById('df-code').value = `DOCK-${nextNum}`;
+          document.getElementById('df-type').value = 'FLEX';
+          document.getElementById('df-status').value = 'open';
+          document.getElementById('df-trailer').value = '';
+          document.getElementById('df-carrier').value = '';
+          document.getElementById('df-seal').value = '';
+          document.getElementById('df-note').value = '';
+          delBtn.classList.add('hidden');
+        }
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+      }
+      function closeDockModal() {
+        const m = document.getElementById('dock-modal'); m.classList.add('hidden'); m.classList.remove('flex');
+      }
+
+      function openTrailerModal(trailerId = null, lat = null, lng = null, defaultSpot = null) {
+        const modal = document.getElementById('trailer-modal');
+        const delBtn = document.getElementById('tf-delete-btn');
+        if (trailerId) {
+          const t = state.yardTrailers.find(x => x.id === trailerId);
+          if (!t) return;
+          document.getElementById('trailer-modal-title').textContent = `Edit Yard Trailer ${t.number}`;
+          document.getElementById('tf-id').value = t.id;
+          document.getElementById('tf-lat').value = t.lat;
+          document.getElementById('tf-lng').value = t.lng;
+          document.getElementById('tf-spot').value = t.spot;
+          document.getElementById('tf-number').value = t.number;
+          document.getElementById('tf-carrier').value = t.carrier || '';
+          document.getElementById('tf-status').value = t.status;
+          document.getElementById('tf-seal').value = t.seal || '';
+          document.getElementById('tf-note').value = t.note || '';
+          delBtn.classList.remove('hidden');
+        } else {
+          const c = leafMap ? leafMap.getCenter() : { lat: state.satelliteCenter[0], lng: state.satelliteCenter[1] };
+          const nextNum = pad(state.yardTrailers.length + 1, 2);
+          document.getElementById('trailer-modal-title').textContent = 'Drop Trailer in Yard';
+          document.getElementById('tf-id').value = '';
+          document.getElementById('tf-lat').value = lat !== null ? lat : Number((c.lat - 0.0005).toFixed(6));
+          document.getElementById('tf-lng').value = lng !== null ? lng : Number(c.lng.toFixed(6));
+          document.getElementById('tf-spot').value = defaultSpot || `YARD-${nextNum}`;
+          document.getElementById('tf-number').value = `TRL-${Math.floor(1000 + Math.random() * 8999)}`;
+          document.getElementById('tf-carrier').value = '';
+          document.getElementById('tf-status').value = 'loaded';
+          document.getElementById('tf-seal').value = '';
+          document.getElementById('tf-note').value = '';
+          delBtn.classList.add('hidden');
+        }
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+      }
+      function closeTrailerModal() {
+        const m = document.getElementById('trailer-modal'); m.classList.add('hidden'); m.classList.remove('flex');
+      }
+
+      // ---------- Tab Switching & Master Render ----------
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.tab-view').forEach(sec => sec.classList.add('hidden'));
+        const activeView = document.getElementById(`view-${tab}`);
+        if (activeView) activeView.classList.remove('hidden');
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const isCurrent = btn.getAttribute('data-tab') === tab;
+          btn.classList.toggle('bg-white', isCurrent);
+          btn.classList.toggle('text-slate-900', isCurrent);
+          btn.classList.toggle('shadow-sm', isCurrent);
+          btn.classList.toggle('text-slate-600', !isCurrent);
+        });
+
+        if (tab === 'satellite') {
+          initSatelliteMap();
+          if (leafMap) setTimeout(() => leafMap.invalidateSize(), 60);
+        }
+        if (tab === 'schema') renderSchemaView();
+        if (tab === 'directory') renderDirectory(generateAllLocations());
+        if (tab === 'labels') { populateLabelSelectors(); renderLabels(); }
+      }
+
+      function renderAll() {
+        const allLocations = generateAllLocations();
+        updateKPIs(allLocations);
+        syncZoneDropdowns();
+        renderYardAndDockPanels();
+        renderSatelliteOverlays();
+        renderFloorMap();
+        renderInspector();
+        if (activeTab === 'schema') renderSchemaView();
+        if (activeTab === 'directory') renderDirectory(allLocations);
+        if (activeTab === 'labels') { populateLabelSelectors(); renderLabels(); }
+      }
+
+      // ---------- Event Wiring ----------
+      document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab'))));
+
+      // Posture & HawkChroma Theme
+      document.getElementById('posture-select').addEventListener('change', (e) => {
+        document.documentElement.setAttribute('data-device', e.target.value);
+        if (leafMap) setTimeout(() => leafMap.invalidateSize(), 120);
+        showToast(`Posture: ${e.target.value}`);
+      });
+      document.getElementById('theme-select').addEventListener('change', (e) => {
+        document.documentElement.setAttribute('data-theme', e.target.value);
+        showToast(`Theme: ${e.target.options[e.target.selectedIndex].text}`);
+      });
+
+      // Audio Telemetry / Synth Drawer
+      document.getElementById('btn-toggle-synth').addEventListener('click', () => {
+        const root = document.getElementById('hawkStudioRoot');
+        root.classList.toggle('hidden');
+        if (!root.classList.contains('hidden')) drawSynthWave(440);
+      });
+      document.getElementById('btnTriggerArp').addEventListener('click', () => {
+        const mode = document.getElementById('scaleModeSelect').value;
+        const notes = mode === 'dorian' ? [293.66, 349.23, 440, 523.25] :
+                      mode === 'pentatonic' ? [261.63, 329.63, 392.00, 523.25] :
+                      [440, 466.16, 493.88, 523.25];
+        notes.forEach((n, idx) => setTimeout(() => playArpeggioNote(n), idx * 120));
+      });
+
+      // Satellite Mode Buttons
+      const modeHints = {
+        pan: 'Click markers to inspect dock bays or yard trailers.',
+        footprint: 'Click corners of a warehouse roof on the satellite map to trace its footprint.',
+        dock: 'Click along the warehouse dock wall on the map to pin a new Dock Bay.',
+        yard: 'Click anywhere in the parking yard to drop a new Yard Trailer marker.'
+      };
+      document.querySelectorAll('.sat-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          satMode = btn.getAttribute('data-sat-mode');
+          document.querySelectorAll('.sat-mode-btn').forEach(b => {
+            const active = b.getAttribute('data-sat-mode') === satMode;
+            b.classList.toggle('bg-white', active);
+            b.classList.toggle('text-slate-900', active);
+            b.classList.toggle('shadow-xs', active);
+            b.classList.toggle('text-slate-600', !active);
+          });
+          document.getElementById('sat-mode-hint').textContent = modeHints[satMode];
+        });
+      });
+
+      function syncRotationUI(deg) {
+        const norm = ((Math.round(deg) % 360) + 360) % 360;
+        const slider = document.getElementById('sat-rotate-slider');
+        const valEl = document.getElementById('sat-rotate-val');
+        const needle = document.getElementById('sat-compass-needle');
+        if (slider) slider.value = String(norm);
+        if (valEl) valEl.textContent = `${norm}°`;
+        if (needle) needle.style.transform = `rotate(${norm}deg)`;
+      }
+
+      function setMapRotation(deg) {
+        const norm = ((Math.round(deg) % 360) + 360) % 360;
+        state.satelliteBearing = norm;
+        if (leafMap && typeof leafMap.setBearing === 'function') {
+          leafMap.setBearing(norm);
+        }
+        syncRotationUI(norm);
+        saveState();
+      }
+
+      document.getElementById('sat-rotate-slider').addEventListener('input', (e) => setMapRotation(Number(e.target.value)));
+      document.getElementById('btn-rot-ccw').addEventListener('click', () => setMapRotation((state.satelliteBearing || 0) - 15));
+      document.getElementById('btn-rot-cw').addEventListener('click', () => setMapRotation((state.satelliteBearing || 0) + 15));
+      document.getElementById('btn-sat-reset-rot').addEventListener('click', () => { setMapRotation(0); showToast('Map aligned to North (0°)'); });
+      document.getElementById('sat-compass-btn').addEventListener('click', () => { setMapRotation(0); showToast('Map aligned to North (0°)'); });
+      document.getElementById('btn-sat-align-wall').addEventListener('click', () => {
+        if (detectedWallAngle !== null) {
+          setMapRotation(detectedWallAngle);
+          showToast(`Aligned map to warehouse wall (${detectedWallAngle}°)`);
+        }
+      });
+
+      // Smart Address + Lat/Lng Geocoder (ArcGIS World GeocodeServer + Nominatim fallback)
+      async function searchAddressOrCoords() {
+        const inputEl = document.getElementById('sat-coords-input');
+        const resultsEl = document.getElementById('sat-address-results');
+        const raw = inputEl.value.trim();
+        if (!raw || !leafMap) return;
+
+        // 1. Check direct lat, lng coordinates
+        const coordParts = raw.split(',').map(v => Number(v.trim()));
+        if (coordParts.length === 2 && !Number.isNaN(coordParts[0]) && !Number.isNaN(coordParts[1]) && Math.abs(coordParts[0]) <= 90 && Math.abs(coordParts[1]) <= 180) {
+          resultsEl.classList.add('hidden');
+          leafMap.setView([coordParts[0], coordParts[1]], 18);
+          showToast(`Moved to ${coordParts[0].toFixed(4)}, ${coordParts[1].toFixed(4)}`);
+          return;
+        }
+
+        // 2. Geocode street address / place name
+        const goBtn = document.getElementById('btn-sat-goto');
+        goBtn.textContent = '...';
+        goBtn.disabled = true;
+        let candidates = [];
+        try {
+          const arcUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(raw)}&f=json&maxLocations=5`;
+          const res = await fetch(arcUrl);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.candidates)) {
+              candidates = data.candidates.map(c => ({
+                label: c.address,
+                lat: c.location.y,
+                lng: c.location.x
+              }));
+            }
+          }
+        } catch (err) { /* try fallback */ }
+
+        if (candidates.length === 0) {
+          try {
+            const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(raw)}`;
+            const res2 = await fetch(nomUrl);
+            if (res2.ok) {
+              const data2 = await res2.json();
+              if (Array.isArray(data2)) {
+                candidates = data2.map(c => ({
+                  label: c.display_name,
+                  lat: Number(c.lat),
+                  lng: Number(c.lon)
+                }));
+              }
+            }
+          } catch (err) { /* fallback failed */ }
+        }
+
+        goBtn.textContent = 'Go';
+        goBtn.disabled = false;
+
+        if (candidates.length === 0) {
+          resultsEl.classList.add('hidden');
+          showToast('Address not found — try adding city/state or Lat, Lng');
+          return;
+        }
+
+        // Jump to top candidate immediately and display dropdown for alternates
+        const top = candidates[0];
+        leafMap.setView([top.lat, top.lng], 18);
+        showToast(`Located: ${top.label.slice(0, 42)}`);
+
+        if (candidates.length > 1) {
+          resultsEl.innerHTML = candidates.map((c, idx) => `
+            <button type="button" data-geo-lat="${c.lat}" data-geo-lng="${c.lng}" data-geo-label="${escapeHtml(c.label)}"
+              class="w-full text-left px-3 py-2 hover:bg-indigo-50 border-b border-slate-100 last:border-0 flex items-start gap-2 ${idx === 0 ? 'bg-indigo-50/50 font-semibold' : ''}">
+              <span class="truncate text-slate-800">${escapeHtml(c.label)}</span>
+            </button>`).join('');
+          resultsEl.classList.remove('hidden');
+          resultsEl.querySelectorAll('[data-geo-lat]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const lat = Number(btn.getAttribute('data-geo-lat'));
+              const lng = Number(btn.getAttribute('data-geo-lng'));
+              inputEl.value = btn.getAttribute('data-geo-label');
+              resultsEl.classList.add('hidden');
+              leafMap.setView([lat, lng], 18);
+              showToast('Centered on selected address');
+            });
+          });
+        } else {
+          resultsEl.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('btn-sat-goto').addEventListener('click', searchAddressOrCoords);
+      document.getElementById('sat-coords-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); searchAddressOrCoords(); }
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#sat-coords-input') && !e.target.closest('#sat-address-results')) {
+          document.getElementById('sat-address-results').classList.add('hidden');
+        }
+      });
+
+      // Automatic Warehouse Shape Detection (Overpass OSM Building Polygon + Screenshot Vision Fallback)
+      function pointInPolygon(pt, poly) {
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const xi = poly[i][0], yi = poly[i][1];
+          const xj = poly[j][0], yj = poly[j][1];
+          const intersect = ((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / ((yj - yi) || 1e-12) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function detectShapeFromScreenshot() {
+        return new Promise((resolve) => {
+          if (!screenshotDataUrl || !screenshotBounds) return resolve(null);
+          const img = new Image();
+          img.onload = () => {
+            const cw = 160, ch = 160;
+            const canvas = document.createElement('canvas');
+            canvas.width = cw; canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, cw, ch);
+            const data = ctx.getImageData(0, 0, cw, ch).data;
+            // Sample center 10x10 patch as roof reference color
+            let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
+            for (let y = ch / 2 - 5; y < ch / 2 + 5; y++) {
+              for (let x = cw / 2 - 5; x < cw / 2 + 5; x++) {
+                const idx = (Math.floor(y) * cw + Math.floor(x)) * 4;
+                rSum += data[idx]; gSum += data[idx + 1]; bSum += data[idx + 2]; cnt++;
+              }
+            }
+            const refR = rSum / cnt, refG = gSum / cnt, refB = bSum / cnt;
+            // BFS flood fill from center for similar roof pixels
+            const visited = new Uint8Array(cw * ch);
+            const queue = [[Math.floor(cw / 2), Math.floor(ch / 2)]];
+            visited[Math.floor(ch / 2) * cw + Math.floor(cw / 2)] = 1;
+            const pts = [];
+            while (queue.length > 0) {
+              const [cx, cy] = queue.shift();
+              pts.push([cx, cy]);
+              const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+              for (const [dx, dy] of dirs) {
+                const nx = cx + dx, ny = cy + dy;
+                if (nx < 2 || ny < 2 || nx >= cw - 2 || ny >= ch - 2) continue;
+                const pos = ny * cw + nx;
+                if (visited[pos]) continue;
+                const idx = pos * 4;
+                const dist = Math.hypot(data[idx] - refR, data[idx + 1] - refG, data[idx + 2] - refB);
+                if (dist < 48) {
+                  visited[pos] = 1;
+                  queue.push([nx, ny]);
+                }
+              }
+            }
+            if (pts.length < 40) return resolve(null);
+            // Convex hull (Andrew's monotone chain)
+            pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+            const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+            const lower = [];
+            for (const p of pts) {
+              while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+              lower.push(p);
+            }
+            const upper = [];
+            for (let i = pts.length - 1; i >= 0; i--) {
+              const p = pts[i];
+              while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+              upper.push(p);
+            }
+            upper.pop(); lower.pop();
+            const hull = lower.concat(upper);
+            const sw = screenshotBounds.getSouthWest();
+            const ne = screenshotBounds.getNorthEast();
+            const latLngs = hull.map(([px, py]) => [
+              Number((ne.lat - (py / ch) * (ne.lat - sw.lat)).toFixed(6)),
+              Number((sw.lng + (px / cw) * (ne.lng - sw.lng)).toFixed(6))
+            ]);
+            resolve(latLngs);
+          };
+          img.onerror = () => resolve(null);
+          img.src = screenshotDataUrl;
+        });
+      }
+
+      async function autoDetectWarehouseShape() {
+        if (!leafMap) return;
+        const btn = document.getElementById('btn-sat-autodetect');
+        const label = document.getElementById('btn-sat-autodetect-label');
+        btn.disabled = true;
+        label.textContent = 'Detecting...';
+
+        // 1. If custom screenshot overlay is active, use canvas roof segmentation
+        if (screenshotOverlay && screenshotDataUrl) {
+          const hull = await detectShapeFromScreenshot();
+          btn.disabled = false;
+          label.textContent = 'Auto-Detect Shape';
+          if (hull && hull.length >= 3) {
+            state.footprint = hull;
+            saveState();
+            renderSatelliteOverlays();
+            playArpeggioNote(659.25);
+            showToast(`Detected warehouse roof (${hull.length} vertices) from screenshot`);
+            return;
+          }
+        }
+
+        // 2. Query OpenStreetMap Overpass API for exact building footprint polygon near map center
+        const center = leafMap.getCenter();
+        const query = `[out:json][timeout:12];way["building"](around:220,${center.lat.toFixed(6)},${center.lng.toFixed(6)});out geom;`;
+        const endpoints = [
+          'https://overpass-api.de/api/interpreter',
+          'https://overpass.kumi.systems/api/interpreter'
+        ];
+        let elements = [];
+        for (const ep of endpoints) {
+          try {
+            const res = await fetch(ep, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: 'data=' + encodeURIComponent(query)
+            });
+            if (res.ok) {
+              const json = await res.json();
+              if (Array.isArray(json.elements) && json.elements.length > 0) {
+                elements = json.elements;
+                break;
+              }
+            }
+          } catch (e) { /* try next endpoint */ }
+        }
+
+        btn.disabled = false;
+        label.textContent = 'Auto-Detect Shape';
+
+        const polygons = elements
+          .filter(el => el.type === 'way' && Array.isArray(el.geometry) && el.geometry.length >= 4)
+          .map(el => {
+            const pts = el.geometry.map(g => [Number(g.lat.toFixed(6)), Number(g.lon.toFixed(6))]);
+            // Remove duplicate closing point if present
+            if (pts.length > 3 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) {
+              pts.pop();
+            }
+            const metrics = computeFootprintMetrics(pts);
+            const containsCenter = pointInPolygon([center.lat, center.lng], pts);
+            const cLat = pts.reduce((a, b) => a + b[0], 0) / pts.length;
+            const cLng = pts.reduce((a, b) => a + b[1], 0) / pts.length;
+            const dist = Math.hypot(cLat - center.lat, cLng - center.lng);
+            const bTag = (el.tags && el.tags.building) ? el.tags.building.toLowerCase() : '';
+            const isWarehouseBonus = ['warehouse', 'industrial', 'commercial', 'hangar'].includes(bTag) ? 1.5 : 1.0;
+            return { pts, metrics, containsCenter, dist, score: (containsCenter ? 1e9 : 0) + (metrics.sqFt * isWarehouseBonus) / (dist * 10000 + 1) };
+          })
+          .filter(p => p.metrics.sqFt >= 400);
+
+        if (polygons.length > 0) {
+          polygons.sort((a, b) => b.score - a.score);
+          const best = polygons[0];
+          state.footprint = best.pts;
+          saveState();
+          renderSatelliteOverlays();
+          leafMap.fitBounds(L.polygon(best.pts).getBounds().pad(0.35));
+          playArpeggioNote(659.25);
+          showToast(`Detected ${best.metrics.sqFt.toLocaleString()} sq ft building (${best.pts.length} corners)`);
+        } else {
+          // Graceful fallback: create a centered 200x120 ft starter rectangle aligned to current rotation
+          const dLat = 60 / 364000;
+          const dLng = 100 / (364000 * Math.cos(center.lat * Math.PI / 180));
+          state.footprint = [
+            [Number((center.lat + dLat).toFixed(6)), Number((center.lng - dLng).toFixed(6))],
+            [Number((center.lat + dLat).toFixed(6)), Number((center.lng + dLng).toFixed(6))],
+            [Number((center.lat - dLat).toFixed(6)), Number((center.lng + dLng).toFixed(6))],
+            [Number((center.lat - dLat).toFixed(6)), Number((center.lng - dLng).toFixed(6))]
+          ];
+          saveState();
+          renderSatelliteOverlays();
+          showToast('No OSM building at crosshair — placed 24,000 sq ft starter footprint');
+        }
+      }
+
+      document.getElementById('btn-sat-autodetect').addEventListener('click', autoDetectWarehouseShape);
+
+      document.getElementById('btn-sat-roads-toggle').addEventListener('click', (e) => {
+        if (!leafMap || !roadsLayer) return;
+        roadsEnabled = !roadsEnabled;
+        if (roadsEnabled) roadsLayer.addTo(leafMap);
+        else leafMap.removeLayer(roadsLayer);
+        e.currentTarget.classList.toggle('bg-indigo-50', roadsEnabled);
+        e.currentTarget.classList.toggle('border-indigo-300', roadsEnabled);
+      });
+
+      // Upload custom Google Maps Satellite Screenshot overlay
+      document.getElementById('input-sat-screenshot').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file || !leafMap) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (screenshotOverlay) leafMap.removeLayer(screenshotOverlay);
+          const bounds = leafMap.getBounds().pad(-0.08);
+          screenshotDataUrl = reader.result;
+          screenshotBounds = bounds;
+          screenshotOverlay = L.imageOverlay(reader.result, bounds, { opacity: 0.92 }).addTo(leafMap);
+          document.getElementById('btn-clear-screenshot').classList.remove('hidden');
+          showToast('Custom satellite screenshot placed on map');
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+      document.getElementById('btn-clear-screenshot').addEventListener('click', () => {
+        if (screenshotOverlay && leafMap) {
+          leafMap.removeLayer(screenshotOverlay);
+          screenshotOverlay = null;
+          screenshotDataUrl = null;
+          screenshotBounds = null;
+        }
+        document.getElementById('btn-clear-screenshot').classList.add('hidden');
+        showToast('Removed custom image overlay');
+      });
+
+      document.getElementById('btn-sat-clear-footprint').addEventListener('click', () => {
+        state.footprint = [];
+        saveState();
+        renderSatelliteOverlays();
+        showToast('Footprint trace cleared');
+      });
+
+      document.getElementById('btn-sat-generate-zone').addEventListener('click', () => {
+        const metrics = computeFootprintMetrics(state.footprint);
+        if (metrics.sqFt <= 0) return;
+        openZoneModal(null, metrics);
+      });
+
+      // Yard Subtabs
+      document.querySelectorAll('.yard-subtab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          yardSubTab = btn.getAttribute('data-yard-tab');
+          document.querySelectorAll('.yard-subtab').forEach(b => {
+            const active = b.getAttribute('data-yard-tab') === yardSubTab;
+            b.classList.toggle('border-indigo-600', active);
+            b.classList.toggle('text-indigo-700', active);
+            b.classList.toggle('bg-white', active);
+            b.classList.toggle('border-transparent', !active);
+            b.classList.toggle('text-slate-500', !active);
+          });
+          document.getElementById('yard-panel-docks').classList.toggle('hidden', yardSubTab !== 'docks');
+          document.getElementById('yard-panel-trailers').classList.toggle('hidden', yardSubTab !== 'trailers');
+        });
+      });
+
+      // Delegated clicks for Dock & Yard Panels + Floor Dock Strip
+      document.addEventListener('click', (e) => {
+        const editDock = e.target.closest('[data-edit-dock]');
+        if (editDock) { openDockModal(editDock.getAttribute('data-edit-dock')); return; }
+
+        const editTrailer = e.target.closest('[data-edit-trailer]');
+        if (editTrailer) { openTrailerModal(editTrailer.getAttribute('data-edit-trailer')); return; }
+
+        const pullBtn = e.target.closest('[data-pull-to-yard]');
+        if (pullBtn) {
+          const d = state.docks.find(x => x.id === pullBtn.getAttribute('data-pull-to-yard'));
+          if (d && d.trailer) {
+            const nextSpot = `YARD-${pad(state.yardTrailers.length + 1, 2)}`;
+            state.yardTrailers.push({
+              id: 'y' + Date.now(),
+              spot: nextSpot,
+              number: d.trailer,
+              carrier: d.carrier,
+              status: 'loaded',
+              seal: d.seal,
+              note: `Pulled from ${d.code}`,
+              lat: Number(((d.lat || state.satelliteCenter[0]) - 0.00055).toFixed(6)),
+              lng: Number((d.lng || state.satelliteCenter[1]).toFixed(6))
+            });
+            d.trailer = ''; d.carrier = ''; d.seal = ''; d.status = 'open'; d.note = 'Ready for assignment';
+            saveState(); renderAll(); playArpeggioNote(523.25);
+            showToast(`Moved trailer to ${nextSpot}`);
+          }
+          return;
+        }
+
+        const dispatchBtn = e.target.closest('[data-dispatch-dock]');
+        if (dispatchBtn) {
+          const tId = dispatchBtn.getAttribute('data-dispatch-dock');
+          const t = state.yardTrailers.find(x => x.id === tId);
+          const openDock = state.docks.find(d => d.status === 'open' || !d.trailer);
+          if (t && openDock) {
+            openDock.trailer = t.number;
+            openDock.carrier = t.carrier;
+            openDock.seal = t.seal;
+            openDock.status = openDock.type === 'OUTBOUND' ? 'loading' : 'unloading';
+            openDock.note = `Dispatched from ${t.spot}`;
+            state.yardTrailers = state.yardTrailers.filter(x => x.id !== tId);
+            saveState(); renderAll(); playArpeggioNote(659.25);
+            showToast(`Dispatched ${t.number} to ${openDock.code}`);
+          }
+        }
+      });
+
+      document.getElementById('btn-add-dock').addEventListener('click', () => openDockModal(null));
+      document.getElementById('btn-add-yard-trailer').addEventListener('click', () => openTrailerModal(null));
+      document.getElementById('btn-export-yard-csv').addEventListener('click', exportYardCSV);
+
+      // Dock Modal Handlers
+      document.getElementById('dock-modal-close').addEventListener('click', closeDockModal);
+      document.getElementById('df-cancel-btn').addEventListener('click', closeDockModal);
+      document.getElementById('dock-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('df-id').value;
+        const statusVal = document.getElementById('df-status').value;
+        const trailerVal = statusVal === 'open' ? '' : document.getElementById('df-trailer').value.trim().toUpperCase();
+        const existing = id ? state.docks.find(d => d.id === id) : null;
+        const c = leafMap ? leafMap.getCenter() : { lat: state.satelliteCenter[0], lng: state.satelliteCenter[1] };
+        const dockObj = {
+          id: id || ('d' + Date.now()),
+          code: document.getElementById('df-code').value.trim().toUpperCase() || 'DOCK',
+          type: document.getElementById('df-type').value,
+          status: statusVal,
+          trailer: trailerVal,
+          carrier: statusVal === 'open' ? '' : document.getElementById('df-carrier').value.trim(),
+          seal: statusVal === 'open' ? '' : document.getElementById('df-seal').value.trim(),
+          note: document.getElementById('df-note').value.trim(),
+          lat: existing ? existing.lat : Number(c.lat.toFixed(6)),
+          lng: existing ? existing.lng : Number(c.lng.toFixed(6))
+        };
+        if (existing) {
+          const idx = state.docks.findIndex(d => d.id === id);
+          state.docks[idx] = dockObj;
+        } else {
+          state.docks.push(dockObj);
+        }
+        saveState(); closeDockModal(); renderAll();
+        showToast(`Saved ${dockObj.code}`);
+      });
+      document.getElementById('df-delete-btn').addEventListener('click', () => {
+        const id = document.getElementById('df-id').value;
+        state.docks = state.docks.filter(d => d.id !== id);
+        saveState(); closeDockModal(); renderAll();
+        showToast('Dock bay removed');
+      });
+
+      // Yard Trailer Modal Handlers
+      document.getElementById('trailer-modal-close').addEventListener('click', closeTrailerModal);
+      document.getElementById('tf-cancel-btn').addEventListener('click', closeTrailerModal);
+      document.getElementById('trailer-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('tf-id').value;
+        const obj = {
+          id: id || ('y' + Date.now()),
+          spot: document.getElementById('tf-spot').value.trim().toUpperCase() || 'YARD',
+          number: document.getElementById('tf-number').value.trim().toUpperCase() || 'TRL',
+          carrier: document.getElementById('tf-carrier').value.trim(),
+          status: document.getElementById('tf-status').value,
+          seal: document.getElementById('tf-seal').value.trim(),
+          note: document.getElementById('tf-note').value.trim(),
+          lat: Number(document.getElementById('tf-lat').value),
+          lng: Number(document.getElementById('tf-lng').value)
+        };
+        if (id) {
+          const idx = state.yardTrailers.findIndex(t => t.id === id);
+          if (idx >= 0) state.yardTrailers[idx] = obj;
+        } else {
+          state.yardTrailers.push(obj);
+        }
+        saveState(); closeTrailerModal(); renderAll();
+        showToast(`Saved trailer ${obj.number}`);
+      });
+      document.getElementById('tf-delete-btn').addEventListener('click', () => {
+        const id = document.getElementById('tf-id').value;
+        state.yardTrailers = state.yardTrailers.filter(t => t.id !== id);
+        saveState(); closeTrailerModal(); renderAll();
+        showToast('Yard trailer removed');
+      });
+
+      // Floor Map Events
+      document.getElementById('floor-map-zones').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-zone]');
+        if (editBtn) { openZoneModal(editBtn.getAttribute('data-edit-zone')); return; }
+        const bayBtn = e.target.closest('[data-bay-zone]');
+        if (bayBtn) {
+          selectedBay = {
+            zoneId: bayBtn.getAttribute('data-bay-zone'),
+            aisleIdx: Number(bayBtn.getAttribute('data-bay-aisle')),
+            sideIdx: Number(bayBtn.getAttribute('data-bay-side')),
+            bayIdx: Number(bayBtn.getAttribute('data-bay-idx'))
+          };
+          selectedBinKey = makeBinKey(selectedBay.zoneId, selectedBay.aisleIdx, selectedBay.sideIdx, selectedBay.bayIdx, 0, 0);
+          renderFloorMap(); renderInspector();
+        }
+      });
+
+      const mapSearchInput = document.getElementById('map-search');
+      const mapSearchClear = document.getElementById('map-search-clear');
+      mapSearchInput.addEventListener('input', () => {
+        mapSearchQuery = mapSearchInput.value;
+        mapSearchClear.classList.toggle('hidden', !mapSearchQuery);
+        renderFloorMap();
+      });
+      mapSearchClear.addEventListener('click', () => {
+        mapSearchInput.value = ''; mapSearchQuery = '';
+        mapSearchClear.classList.add('hidden');
+        renderFloorMap();
+      });
+      document.getElementById('map-zone-filter').addEventListener('change', (e) => { mapZoneFilter = e.target.value; renderFloorMap(); });
+
+      const pickPathBtn = document.getElementById('toggle-pick-path');
+      function updateToggleButtons() {
+        pickPathBtn.classList.toggle('bg-indigo-50', showPickPath);
+        pickPathBtn.classList.toggle('border-indigo-300', showPickPath);
+        pickPathBtn.classList.toggle('text-indigo-700', showPickPath);
+        const heatBtn = document.getElementById('toggle-heat-view');
+        heatBtn.classList.toggle('bg-emerald-50', showHeatView);
+        heatBtn.classList.toggle('border-emerald-300', showHeatView);
+        heatBtn.classList.toggle('text-emerald-700', showHeatView);
+      }
+      pickPathBtn.addEventListener('click', () => { showPickPath = !showPickPath; updateToggleButtons(); renderFloorMap(); });
+      document.getElementById('toggle-heat-view').addEventListener('click', () => { showHeatView = !showHeatView; updateToggleButtons(); renderFloorMap(); });
+
+      // Zone Modal Events
+      document.getElementById('btn-add-zone').addEventListener('click', () => openZoneModal(null));
+      document.getElementById('zone-modal-close').addEventListener('click', closeZoneModal);
+      document.getElementById('zf-cancel-btn').addEventListener('click', closeZoneModal);
+      ['zf-aisles', 'zf-sides', 'zf-bays', 'zf-levels', 'zf-bins'].forEach(id => document.getElementById(id).addEventListener('input', updateZoneFormPreview));
+      document.getElementById('zone-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('zf-id').value;
+        const zoneObj = {
+          id: id || ('z' + Date.now()),
+          code: document.getElementById('zf-code').value.trim().toUpperCase() || 'Z',
+          name: document.getElementById('zf-name').value.trim() || 'Storage Zone',
+          color: document.getElementById('zf-color').value,
+          sides: Number(document.getElementById('zf-sides').value) || 2,
+          aisles: Math.min(12, Math.max(1, Number(document.getElementById('zf-aisles').value) || 1)),
+          baysPerSide: Math.min(16, Math.max(1, Number(document.getElementById('zf-bays').value) || 1)),
+          levels: Math.min(8, Math.max(1, Number(document.getElementById('zf-levels').value) || 1)),
+          binsPerLevel: Math.min(4, Math.max(1, Number(document.getElementById('zf-bins').value) || 1))
+        };
+        if (id) {
+          const idx = state.zones.findIndex(z => z.id === id);
+          if (idx >= 0) state.zones[idx] = zoneObj;
+          showToast(`Updated Zone ${zoneObj.code}`);
+        } else {
+          state.zones.push(zoneObj);
+          selectedBay = { zoneId: zoneObj.id, aisleIdx: 0, sideIdx: 0, bayIdx: 0 };
+          selectedBinKey = makeBinKey(zoneObj.id, 0, 0, 0, 0, 0);
+          showToast(`Created Zone ${zoneObj.code}`);
+          switchTab('map');
+        }
+        saveState(); closeZoneModal(); renderAll();
+      });
+      document.getElementById('zf-delete-btn').addEventListener('click', () => {
+        const id = document.getElementById('zf-id').value;
+        if (!id || state.zones.length <= 1) return;
+        state.zones = state.zones.filter(z => z.id !== id);
+        selectedBay = { zoneId: state.zones[0].id, aisleIdx: 0, sideIdx: 0, bayIdx: 0 };
+        selectedBinKey = makeBinKey(state.zones[0].id, 0, 0, 0, 0, 0);
+        saveState(); closeZoneModal(); renderAll(); showToast('Zone removed');
+      });
+
+      // Schema Rule Inputs
+      function bindSchemaControl(id, key, isCheckbox = false) {
+        document.getElementById(id).addEventListener('change', (e) => {
+          state.schema[key] = isCheckbox ? e.target.checked : e.target.value;
+          saveState(); renderAll(); showToast('Numbering schema updated');
+        });
+      }
+      bindSchemaControl('rule-delimiter', 'delimiter');
+      bindSchemaControl('rule-aisle-format', 'aisleFormat');
+      bindSchemaControl('rule-bay-mode', 'bayMode');
+      bindSchemaControl('rule-level-format', 'levelFormat');
+      bindSchemaControl('rule-bin-format', 'binFormat');
+      bindSchemaControl('rule-pick-strategy', 'pickStrategy');
+      bindSchemaControl('rule-include-single-bin', 'includeSingleBin', true);
+      bindSchemaControl('rule-show-checkdigit', 'showCheckDigit', true);
+
+      document.querySelectorAll('.schema-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const preset = btn.getAttribute('data-preset');
+          if (preset === 'standard') state.schema = { delimiter: '-', aisleFormat: 'num2', bayMode: 'odd-even', levelFormat: 'alpha-up', binFormat: 'num1', pickStrategy: 'serpentine', includeSingleBin: false, showCheckDigit: true };
+          else if (preset === 'compact') state.schema = { delimiter: '', aisleFormat: 'num2', bayMode: 'sequential', levelFormat: 'alpha-up', binFormat: 'num1', pickStrategy: 'serpentine', includeSingleBin: true, showCheckDigit: false };
+          else if (preset === 'oddeven') state.schema = { delimiter: '.', aisleFormat: 'prefixed', bayMode: 'odd-even', levelFormat: 'num2-up', binFormat: 'alpha', pickStrategy: 'serpentine', includeSingleBin: true, showCheckDigit: true };
+          saveState(); renderAll(); showToast('Applied numbering preset');
+        });
+      });
+
+      document.getElementById('decoder-input').addEventListener('input', runDecoder);
+      document.getElementById('decoder-random-btn').addEventListener('click', () => {
+        const all = generateAllLocations();
+        if (!all.length) return;
+        document.getElementById('decoder-input').value = all[Math.floor(Math.random() * all.length)].code;
+        runDecoder();
+      });
+
+      ['dir-search', 'dir-zone-filter', 'dir-status-filter'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => { dirPage = 1; renderDirectory(generateAllLocations()); });
+      });
+      document.getElementById('dir-prev-page').addEventListener('click', () => { if (dirPage > 1) { dirPage--; renderDirectory(generateAllLocations()); } });
+      document.getElementById('dir-next-page').addEventListener('click', () => { dirPage++; renderDirectory(generateAllLocations()); });
+
+      document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+      document.getElementById('btn-export-csv-top').addEventListener('click', exportCSV);
+      document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (parsed && parsed.schema && Array.isArray(parsed.zones) && parsed.zones.length > 0) {
+              state = parsed;
+              if (!Array.isArray(state.docks)) state.docks = createDefaultState().docks;
+              if (!Array.isArray(state.yardTrailers)) state.yardTrailers = createDefaultState().yardTrailers;
+              selectedBay = { zoneId: state.zones[0].id, aisleIdx: 0, sideIdx: 0, bayIdx: 0 };
+              selectedBinKey = makeBinKey(state.zones[0].id, 0, 0, 0, 0, 0);
+              saveState(); renderAll(); showToast('Layout imported');
+            } else showToast('Invalid layout JSON');
+          } catch (err) { showToast('Could not parse JSON'); }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('label-zone').addEventListener('change', (e) => { populateLabelAisleAndBay(e.target.value); renderLabels(); });
+      document.getElementById('label-aisle').addEventListener('change', renderLabels);
+      document.getElementById('label-bay').addEventListener('change', renderLabels);
+      document.getElementById('label-style').addEventListener('change', renderLabels);
+      document.getElementById('btn-print-labels').addEventListener('click', () => window.print());
+
+      const resetModal = document.getElementById('reset-modal');
+      document.getElementById('btn-reset-modal').addEventListener('click', () => { resetModal.classList.remove('hidden'); resetModal.classList.add('flex'); });
+      document.getElementById('reset-cancel-btn').addEventListener('click', () => { resetModal.classList.add('hidden'); resetModal.classList.remove('flex'); });
+      document.getElementById('reset-confirm-btn').addEventListener('click', () => {
+        state = createDefaultState();
+        selectedBay = { zoneId: state.zones[0].id, aisleIdx: 0, sideIdx: 0, bayIdx: 0 };
+        selectedBinKey = makeBinKey(state.zones[0].id, 0, 0, 0, 0, 0);
+        saveState();
+        resetModal.classList.add('hidden'); resetModal.classList.remove('flex');
+        if (leafMap) leafMap.setView(state.satelliteCenter, state.satelliteZoom);
+        renderAll(); showToast('Warehouse reset to default layout');
+      });
+
+      // Initialize
+      updateToggleButtons();
+      initSatelliteMap();
+      renderAll();
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
